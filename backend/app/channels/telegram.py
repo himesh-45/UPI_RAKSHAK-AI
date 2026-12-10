@@ -1,13 +1,22 @@
 import os
+import re
 import sys
 import json
+import hashlib
 import asyncio
+import datetime
 import logging
 from typing import Dict, Any, Optional, Union
 import httpx
 from fastapi import APIRouter, Request, Header, HTTPException, status
 from ..config import settings
-from .core import process_channel_submission, is_duplicate_message, hash_sender_id, delete_user_channel_data
+from .core import (
+    process_channel_submission,
+    is_duplicate_message,
+    hash_sender_id,
+    delete_user_channel_data,
+    set_user_language,
+)
 
 logger = logging.getLogger("telegram_bot")
 router = APIRouter(prefix="/channels/telegram", tags=["Telegram Bot"])
@@ -15,12 +24,41 @@ router = APIRouter(prefix="/channels/telegram", tags=["Telegram Bot"])
 TELEGRAM_API_BASE = "https://api.telegram.org/bot"
 _POLLING_TASK: Optional[asyncio.Task] = None
 _WEBHOOK_TASK: Optional[asyncio.Task] = None
+_TELEGRAM_DIAGNOSTICS: Dict[str, Any] = {
+    "verified_username": None,
+    "token_matches_configured": None,
+    "webhook_registered": None,
+    "webhook_url": None,
+    "commands_registered": None,
+    "last_error": None,
+    "last_checked_at": None,
+}
+
+TELEGRAM_BOT_COMMANDS = [
+    {"command": "start", "description": "Start UPI Rakshak AI & choose language"},
+    {"command": "check", "description": "Scan any suspicious SMS, link, or UPI ID"},
+    {"command": "emergency", "description": "Golden-Hour steps if money was lost"},
+    {"command": "report", "description": "How to file at 1930 & cybercrime.gov.in"},
+    {"command": "arrest", "description": "Check Digital Arrest call scripts"},
+    {"command": "language", "description": "Switch between English, Hindi, Telugu"},
+    {"command": "help", "description": "Usage instructions & privacy guarantee"},
+    {"command": "delete_data", "description": "Permanently erase your scan records"},
+]
 
 def _clean_token() -> Optional[str]:
     tok = settings.TELEGRAM_BOT_TOKEN or os.getenv("TELEGRAM_BOT_TOKEN")
     if tok:
         return tok.strip('"\n ')
     return None
+
+def _get_effective_webhook_secret() -> Optional[str]:
+    raw = (settings.TELEGRAM_WEBHOOK_SECRET or os.getenv("TELEGRAM_WEBHOOK_SECRET") or "").strip()
+    if not raw:
+        return None
+    if re.fullmatch(r"[A-Za-z0-9_-]{1,256}", raw):
+        return raw
+    # Telegram setWebhook restricts secret_token strictly to [A-Za-z0-9_-]
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 def get_configured_bot_username() -> str:
     raw = os.getenv("TELEGRAM_BOT_USERNAME") or settings.TELEGRAM_BOT_USERNAME or "upi_rakshak2_bot"
@@ -43,6 +81,7 @@ def get_telegram_info() -> Dict[str, Any]:
         "configured": bool(_clean_token()),
         "webhook_path": "/api/channels/telegram/webhook",
         "mode": mode,
+        "diagnostics": dict(_TELEGRAM_DIAGNOSTICS),
     }
 
 @router.get("/info")
@@ -141,11 +180,12 @@ def build_telegram_keyboard(buttons: list) -> Dict[str, Any]:
     row = []
     for btn in buttons:
         action = btn.get("action", "")
-        if action == "dial_1930":
-            # Telegram url button for helpline
-            row.append({"text": btn["label"], "url": "https://cybercrime.gov.in"})
+        url = btn.get("url")
+        if action == "dial_1930" or (url and str(url).startswith(("http://", "https://"))):
+            row.append({"text": btn["label"], "url": url or "https://cybercrime.gov.in"})
         else:
-            row.append({"text": btn["label"], "callback_data": btn["id"]})
+            cb_data = str(btn.get("id", action or "action"))[:64]
+            row.append({"text": btn["label"], "callback_data": cb_data})
         if len(row) == 2:
             inline_keyboard.append(row)
             row = []
@@ -170,22 +210,36 @@ async def handle_telegram_update(update: Dict[str, Any]) -> Dict[str, Any]:
         cb_id = cb.get("id")
         from_user = cb.get("from", {})
         sender_id = str(from_user.get("id", ""))
+        sender_hash = hash_sender_id(sender_id)
         data = cb.get("data", "")
         chat = cb.get("message", {}).get("chat", {})
         chat_id = chat.get("id")
 
-        if data.startswith("lang_hi"):
+        if data == "lang_en":
+            set_user_language(sender_hash, "en")
+            await answer_callback_query(cb_id, "English selected")
+            await send_telegram_message(chat_id, "🛡️ *English Mode Active*\nPaste any suspicious SMS, link, UPI ID, or payment screenshot to analyze it.")
+        elif data == "lang_hi":
+            set_user_language(sender_hash, "hi")
+            await answer_callback_query(cb_id, "हिंदी भाषा चुनी गई")
+            await send_telegram_message(chat_id, "🇮🇳 *हिंदी मोड सक्रिय*\nकिसी भी संदिग्ध एसएमएस, लिंक, यूपीआई आईडी या स्क्रीनशॉट की जांच के लिए यहां भेजें।")
+        elif data == "lang_te":
+            set_user_language(sender_hash, "te")
+            await answer_callback_query(cb_id, "తెలుగు భాష ఎంచుకోబడింది")
+            await send_telegram_message(chat_id, "🇮🇳 *తెలుగు మోడ్ సిద్ధంగా ఉంది*\nఅనుమానాస్పద SMS, లింక్, UPI ID లేదా QR స్క్రీన్‌షాట్ ఇక్కడ పంపండి.")
+        elif data.startswith("lang_hi"):
+            set_user_language(sender_hash, "hi")
             await answer_callback_query(cb_id, "हिंदी में समझें चुना गया")
-            await send_telegram_message(chat_id, "🇮🇳 *हिंदी में पुनः विश्लेषण*:\nयह संदेश संदिग्ध भुगतान तत्वों की जांच करता है। किसी भी स्थिति में अपना पिन या ओटीपी साझा न करें।")
+            await send_telegram_message(chat_id, "🇮🇳 *हिंदी में सलाह*:\nयह संदेश संदिग्ध भुगतान पैटर्न की जांच करता है। किसी भी स्थिति में अपना यूपीआई पिन या ओटीपी साझा न करें, और पैसे प्राप्त करने के लिए कभी भी कलेक्ट रिक्वेस्ट स्वीकार न करें।")
         elif data.startswith("lang_te"):
+            set_user_language(sender_hash, "te")
             await answer_callback_query(cb_id, "తెలుగు ఎంపిక చేయబడింది")
-            await send_telegram_message(chat_id, "🇮🇳 *తెలుగులో వివరణ*:\nఈ సందేశం మోసపూరిత లావాదేవీల నమూనాలను కలిగి ఉంది. ఎవరితోనూ మీ UPI పిన్ లేదా OTP ని పంచుకోవద్దు.")
+            await send_telegram_message(chat_id, "🇮🇳 *తెలుగులో సూచన*:\nఈ సందేశం అనుమానాస్పద లావాదేవీ నమూనాలను కలిగి ఉండవచ్చు. ఎవరితోనూ మీ UPI పిన్ లేదా OTP ని పంచుకోవద్దు మరియు డబ్బు పొందడానికి క్యూఆర్ స్కాన్ చేయవద్దు.")
         elif data.startswith("report"):
             await answer_callback_query(cb_id, "Scam Reported! Thank you.")
             await send_telegram_message(chat_id, "📋 *Scam Recorded*: Our threat intelligence analysts have received your flag. Thank you for protecting the community!")
         elif data == "delete_my_data":
-            h_id = hash_sender_id(sender_id)
-            count = delete_user_channel_data(h_id)
+            count = delete_user_channel_data(sender_hash)
             await answer_callback_query(cb_id, "Data deleted")
             await send_telegram_message(chat_id, f"🗑️ All {count} scan records associated with your session have been permanently deleted.")
         else:
@@ -281,8 +335,13 @@ async def telegram_webhook(
     Webhook endpoint for production Telegram Bot updates.
     Verifies secret token header if configured.
     """
-    if settings.TELEGRAM_WEBHOOK_SECRET:
-        if x_telegram_bot_api_secret_token != settings.TELEGRAM_WEBHOOK_SECRET:
+    raw_secret = (settings.TELEGRAM_WEBHOOK_SECRET or os.getenv("TELEGRAM_WEBHOOK_SECRET") or "").strip()
+    effective_secret = _get_effective_webhook_secret()
+    if effective_secret:
+        valid_tokens = {effective_secret}
+        if raw_secret:
+            valid_tokens.add(raw_secret)
+        if x_telegram_bot_api_secret_token not in valid_tokens:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Invalid Telegram webhook secret token"
@@ -357,12 +416,18 @@ async def run_polling_bot():
 
 async def register_telegram_webhook(base_url: Optional[str] = None) -> Dict[str, Any]:
     """
-    Verifies the configured Telegram Bot token via getMe and registers the
+    Verifies the configured Telegram Bot token via getMe, registers the
     production HTTPS webhook if a public base URL (TELEGRAM_WEBHOOK_URL or
-    RENDER_EXTERNAL_URL) is available. Never logs or returns raw secrets.
+    RENDER_EXTERNAL_URL) is available, and sets the bot slash command menu.
+    Never logs or returns raw secrets.
     """
+    _TELEGRAM_DIAGNOSTICS["last_checked_at"] = datetime.datetime.utcnow().isoformat() + "Z"
     token = _clean_token()
     if not token:
+        _TELEGRAM_DIAGNOSTICS.update({
+            "webhook_registered": False,
+            "last_error": "missing_token",
+        })
         return {"registered": False, "reason": "missing_token"}
 
     target_base = (
@@ -373,6 +438,10 @@ async def register_telegram_webhook(base_url: Optional[str] = None) -> Dict[str,
         or ""
     ).strip().rstrip("/")
     if not target_base:
+        _TELEGRAM_DIAGNOSTICS.update({
+            "webhook_registered": False,
+            "last_error": "no_public_url",
+        })
         return {"registered": False, "reason": "no_public_url"}
 
     if target_base.endswith("/api/channels/telegram/webhook"):
@@ -382,37 +451,76 @@ async def register_telegram_webhook(base_url: Optional[str] = None) -> Dict[str,
 
     expected_user = get_configured_bot_username().lower()
     verified_user = None
+    last_error = None
+    commands_ok = False
+
     async with httpx.AsyncClient(timeout=15.0, verify=False) as client:
         try:
             me_res = await client.get(f"{TELEGRAM_API_BASE}{token}/getMe")
             if me_res.status_code == 200:
                 verified_user = me_res.json().get("result", {}).get("username")
                 if verified_user and verified_user.lower() != expected_user:
-                    logger.warning(
-                        f"Configured TELEGRAM_BOT_USERNAME=@{expected_user} differs from token owner @{verified_user}."
-                    )
+                    msg = f"Configured TELEGRAM_BOT_USERNAME=@{expected_user} differs from token owner @{verified_user}."
+                    logger.warning(msg)
+                    last_error = msg
+            else:
+                last_error = f"getMe HTTP {me_res.status_code}"
+                logger.warning(f"Telegram getMe returned {me_res.status_code}: {me_res.text[:200]}")
         except Exception as e:
+            last_error = f"getMe failed: {type(e).__name__}"
             logger.warning(f"Telegram getMe check failed: {e}")
 
-        payload: Dict[str, Any] = {"url": webhook_url, "drop_pending_updates": False}
-        if settings.TELEGRAM_WEBHOOK_SECRET:
-            payload["secret_token"] = settings.TELEGRAM_WEBHOOK_SECRET
+        payload: Dict[str, Any] = {
+            "url": webhook_url,
+            "drop_pending_updates": False,
+            "allowed_updates": ["message", "callback_query"],
+        }
+        effective_secret = _get_effective_webhook_secret()
+        if effective_secret:
+            payload["secret_token"] = effective_secret
+
+        ok = False
+        for attempt in range(2):
+            try:
+                res = await client.post(f"{TELEGRAM_API_BASE}{token}/setWebhook", json=payload)
+                ok = res.status_code == 200 and res.json().get("ok", False)
+                if ok:
+                    logger.info(f"Telegram webhook registered for @{verified_user or expected_user} -> {webhook_url}")
+                    break
+                err_desc = res.json().get("description", res.text[:200]) if res.headers.get("content-type", "").startswith("application/json") else res.text[:200]
+                last_error = f"setWebhook HTTP {res.status_code}: {err_desc}"
+                logger.warning(last_error)
+            except Exception as e:
+                last_error = f"setWebhook failed: {type(e).__name__}"
+                logger.warning(f"Telegram setWebhook error (attempt {attempt + 1}): {e}")
+            if attempt == 0:
+                await asyncio.sleep(2.0)
 
         try:
-            res = await client.post(f"{TELEGRAM_API_BASE}{token}/setWebhook", json=payload)
-            ok = res.status_code == 200 and res.json().get("ok", False)
-            if ok:
-                logger.info(f"Telegram webhook registered for @{verified_user or expected_user} -> {webhook_url}")
-            else:
-                logger.warning(f"Telegram setWebhook returned {res.status_code}: {res.text[:200]}")
-            return {
-                "registered": ok,
-                "webhook_url": webhook_url,
-                "verified_username": verified_user,
-            }
-        except Exception as e:
-            logger.warning(f"Telegram setWebhook error: {e}")
-            return {"registered": False, "reason": "request_error"}
+            cmd_res = await client.post(
+                f"{TELEGRAM_API_BASE}{token}/setMyCommands",
+                json={"commands": TELEGRAM_BOT_COMMANDS},
+            )
+            commands_ok = cmd_res.status_code == 200 and cmd_res.json().get("ok", False)
+        except Exception:
+            commands_ok = False
+
+    _TELEGRAM_DIAGNOSTICS.update({
+        "verified_username": verified_user,
+        "token_matches_configured": (verified_user.lower() == expected_user) if verified_user else None,
+        "webhook_registered": ok,
+        "webhook_url": webhook_url,
+        "commands_registered": commands_ok,
+        "last_error": last_error if not ok or (verified_user and verified_user.lower() != expected_user) else None,
+        "last_checked_at": datetime.datetime.utcnow().isoformat() + "Z",
+    })
+    return {
+        "registered": ok,
+        "webhook_url": webhook_url,
+        "verified_username": verified_user,
+        "commands_registered": commands_ok,
+        "error": _TELEGRAM_DIAGNOSTICS["last_error"],
+    }
 
 async def start_telegram_background_tasks():
     """

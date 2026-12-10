@@ -14,7 +14,8 @@ from backend.app.channels.core import (
     delete_user_channel_data,
     process_channel_submission,
     _RATE_LIMIT_BUCKET,
-    _SEEN_UPDATES
+    _SEEN_UPDATES,
+    _USER_LANGUAGES,
 )
 
 client = TestClient(app)
@@ -27,11 +28,13 @@ def clean_channel_state(monkeypatch):
     """Reset rate limiter and deduplication buckets between tests."""
     _RATE_LIMIT_BUCKET.clear()
     _SEEN_UPDATES.clear()
+    _USER_LANGUAGES.clear()
     monkeypatch.setattr(settings, "CHANNEL_RATE_LIMIT_PER_HOUR", 20)
     monkeypatch.setattr("backend.app.channels.telegram.send_telegram_message", _mock_send_telegram)
     yield
     _RATE_LIMIT_BUCKET.clear()
     _SEEN_UPDATES.clear()
+    _USER_LANGUAGES.clear()
 
 def test_sender_hash_privacy():
     raw_id = "+919876543210"
@@ -292,9 +295,79 @@ def test_register_telegram_webhook_uses_render_url(monkeypatch):
     assert result["registered"] is True
     assert result["webhook_url"] == "https://upi-rakshak-ai.onrender.com/api/channels/telegram/webhook"
     assert result["verified_username"] == "upi_rakshak2_bot"
-    post_calls = [c for c in captured_calls if c[0] == "POST"]
-    assert len(post_calls) == 1
-    assert post_calls[0][2]["url"] == "https://upi-rakshak-ai.onrender.com/api/channels/telegram/webhook"
-    assert post_calls[0][2]["secret_token"] == "sec_123"
+    assert result["commands_registered"] is True
+    webhook_calls = [c for c in captured_calls if c[0] == "POST" and "setWebhook" in c[1]]
+    cmd_calls = [c for c in captured_calls if c[0] == "POST" and "setMyCommands" in c[1]]
+    assert len(webhook_calls) == 1
+    assert len(cmd_calls) == 1
+    assert webhook_calls[0][2]["url"] == "https://upi-rakshak-ai.onrender.com/api/channels/telegram/webhook"
+    assert webhook_calls[0][2]["secret_token"] == "sec_123"
+
+
+def test_telegram_webhook_secret_sanitization(monkeypatch):
+    """Verify non-alphanumeric Render secrets are normalized to Telegram-safe tokens."""
+    from backend.app.channels import telegram as tg_mod
+
+    monkeypatch.setattr(settings, "TELEGRAM_WEBHOOK_SECRET", "abc+123/xyz==")
+    effective = tg_mod._get_effective_webhook_secret()
+    assert effective is not None
+    assert effective != "abc+123/xyz=="
+    assert len(effective) == 64
+
+    payload = {
+        "update_id": 777301,
+        "message": {
+            "chat": {"id": 9901, "type": "private"},
+            "from": {"id": 9901},
+            "text": "/start@upi_rakshak2_bot",
+        },
+    }
+    res_ok = client.post(
+        "/api/channels/telegram/webhook",
+        json=payload,
+        headers={"X-Telegram-Bot-Api-Secret-Token": effective},
+    )
+    assert res_ok.status_code == 200
+    assert res_ok.json()["verdict"] == "INFO"
+
+
+def test_telegram_slash_commands_and_language_state():
+    """Verify /check force-analysis, /emergency, /report, and /lang persistence."""
+    res_check = asyncio.run(process_channel_submission(
+        channel="telegram",
+        sender_id="cmd_user_1",
+        content_type="text",
+        content="/check@upi_rakshak2_bot Alert: Rs 49,999 debited from your account. Call +91-9876543210 immediately.",
+        data_source="test_traffic",
+    ))
+    assert res_check["verdict"] in ["HIGH RISK", "SUSPICIOUS"]
+    assert res_check["risk_score"] >= 50
+
+    res_lang = asyncio.run(process_channel_submission(
+        channel="telegram",
+        sender_id="cmd_user_1",
+        content_type="text",
+        content="/lang hi",
+    ))
+    assert res_lang["verdict"] == "INFO"
+
+    res_emg = asyncio.run(process_channel_submission(
+        channel="telegram",
+        sender_id="cmd_user_1",
+        content_type="text",
+        content="/emergency",
+    ))
+    assert res_emg["verdict"] == "INFO"
+    assert "1930" in res_emg["text"]
+
+    res_rep = asyncio.run(process_channel_submission(
+        channel="telegram",
+        sender_id="cmd_user_1",
+        content_type="text",
+        content="/report",
+    ))
+    assert res_rep["verdict"] == "INFO"
+    assert "cybercrime.gov.in" in res_rep["text"].lower() or "1930" in res_rep["text"]
+
 
 

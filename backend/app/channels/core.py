@@ -18,12 +18,22 @@ from ..assistant.intent import intent_classifier, INTENT_ANALYZE
 from ..assistant.service import assistant_service
 from ..models.schemas import AssistantChatRequest
 
-# In-memory rate limiting and deduplication storage
+# In-memory rate limiting, language preference, and deduplication storage
 # {sender_hash: [timestamp1, timestamp2, ...]}
 _RATE_LIMIT_BUCKET: Dict[str, List[float]] = {}
+# {sender_hash: "en" | "hi" | "te"}
+_USER_LANGUAGES: Dict[str, str] = {}
 # Set of (channel, update_id/message_id) with insertion timestamps
 _SEEN_UPDATES: Dict[Tuple[str, str], float] = {}
 _SEEN_TTL_SECONDS = 3600  # 1 hour deduplication window
+
+def set_user_language(sender_hash: str, lang: str) -> str:
+    norm = lang if lang in ("en", "hi", "te") else "en"
+    _USER_LANGUAGES[sender_hash] = norm
+    return norm
+
+def get_user_language(sender_hash: str) -> str:
+    return _USER_LANGUAGES.get(sender_hash, "en")
 
 def hash_sender_id(sender_id: str) -> str:
     """
@@ -250,9 +260,16 @@ async def process_channel_submission(
         }
 
     # 2. Check for Bot Commands
+    force_analyze = False
     if content_type == "text" and isinstance(content, str):
-        cmd = content.strip().lower()
-        if cmd in ["/start", "/help", "hi", "hello", "namaste"]:
+        raw_text = content.strip()
+        cmd_lower = raw_text.lower()
+        # Normalize /command@bot_username -> /command
+        first_token = cmd_lower.split()[0] if cmd_lower else ""
+        base_cmd = first_token.split("@")[0] if first_token.startswith("/") else cmd_lower
+        rest_text = raw_text[len(raw_text.split()[0]):].strip() if first_token.startswith("/") and len(raw_text.split()) > 1 else ""
+
+        if base_cmd in ["/start", "/help", "hi", "hello", "namaste"]:
             return {
                 "text": (
                     "🛡️ *Welcome to UPI Rakshak AI (यूपीआई रक्षक)*\n\n"
@@ -261,9 +278,11 @@ async def process_channel_submission(
                     "• Suspicious links or payment URLs\n"
                     "• Payment QR code screenshots\n\n"
                     "Available Commands:\n"
-                    "• `/help` - Show instructions\n"
-                    "• `/delete_data` - Permanently erase all your scan records\n"
-                    "• `/lang hi` or `/lang te` - Change explanation language\n\n"
+                    "• `/check <message>` - Force scan any SMS, link, or UPI ID\n"
+                    "• `/emergency` - Golden-Hour steps if money was lost\n"
+                    "• `/report` - How to file at 1930 & cybercrime.gov.in\n"
+                    "• `/language` or `/lang hi` / `/lang te` - Switch language\n"
+                    "• `/delete_data` - Permanently erase all your scan records\n\n"
                     "🔒 *Privacy Standard*: We do not store your raw phone number or plain text identifiers."
                 ),
                 "verdict": "INFO",
@@ -274,8 +293,30 @@ async def process_channel_submission(
                     {"id": "lang_te", "label": "తెలుగు", "action": "lang_te"}
                 ]
             }
-        
-        if cmd in ["/delete_data", "delete my data"]:
+
+        if base_cmd in ["/language", "/lang"]:
+            arg = rest_text.lower().strip()
+            if arg in ("en", "english"):
+                set_user_language(sender_hash, "en")
+                return {"text": "✅ Language set to *English*. Paste any suspicious message, URL, or QR screenshot to check.", "verdict": "INFO", "risk_score": 0, "buttons": []}
+            if arg in ("hi", "hindi", "हिंदी"):
+                set_user_language(sender_hash, "hi")
+                return {"text": "✅ भाषा *हिंदी* चुनी गई। किसी भी संदिग्ध एसएमएस, लिंक या क्यूआर स्क्रीनशॉट की जांच के लिए यहां भेजें।", "verdict": "INFO", "risk_score": 0, "buttons": []}
+            if arg in ("te", "telugu", "తెలుగు"):
+                set_user_language(sender_hash, "te")
+                return {"text": "✅ భాష *తెలుగు* ఎంచుకోబడింది. అనుమానాస్పద SMS, లింక్ లేదా QR స్క్రీన్‌షాట్ ఇక్కడ పంపండి.", "verdict": "INFO", "risk_score": 0, "buttons": []}
+            return {
+                "text": "🌐 *Select Your Language / भाषा चुनें / భాషను ఎంచుకోండి*:",
+                "verdict": "INFO",
+                "risk_score": 0,
+                "buttons": [
+                    {"id": "lang_en", "label": "English", "action": "lang_en"},
+                    {"id": "lang_hi", "label": "हिंदी", "action": "lang_hi"},
+                    {"id": "lang_te", "label": "తెలుగు", "action": "lang_te"}
+                ]
+            }
+
+        if base_cmd in ["/delete_data", "delete my data"]:
             count = delete_user_channel_data(sender_hash)
             return {
                 "text": (
@@ -288,7 +329,7 @@ async def process_channel_submission(
                 "buttons": []
             }
 
-        if cmd in ["/arrest", "digital arrest", "/digital_arrest"]:
+        if base_cmd in ["/arrest", "digital arrest", "/digital_arrest"]:
             return {
                 "text": (
                     "🚨 *Digital Arrest Threat Checker / डिजिटल अरेस्ट जांच*\n\n"
@@ -304,8 +345,47 @@ async def process_channel_submission(
                 ]
             }
 
+        if base_cmd == "/emergency":
+            lang_pref = language_hint if language_hint in ["hi", "te", "en"] else get_user_language(sender_hash)
+            chat_res = assistant_service.analyze_and_respond(
+                AssistantChatRequest(message="I lost money and shared my OTP, what should I do now?", language=lang_pref)
+            )
+            return {
+                "text": chat_res.reply,
+                "verdict": "INFO",
+                "risk_score": 0,
+                "buttons": [
+                    {"id": "call_1930", "label": "🚨 Dial 1930 Cyber Helpline", "action": "dial_1930"}
+                ]
+            }
+
+        if base_cmd == "/report":
+            lang_pref = language_hint if language_hint in ["hi", "te", "en"] else get_user_language(sender_hash)
+            chat_res = assistant_service.analyze_and_respond(
+                AssistantChatRequest(message="How to complain to 1930 and cybercrime.gov.in?", language=lang_pref)
+            )
+            return {
+                "text": chat_res.reply,
+                "verdict": "INFO",
+                "risk_score": 0,
+                "buttons": [
+                    {"id": "call_1930", "label": "🚨 Open cybercrime.gov.in", "action": "dial_1930"}
+                ]
+            }
+
+        if base_cmd == "/check":
+            if not rest_text:
+                return {
+                    "text": "🔍 Send `/check` followed by a suspicious message, URL, or UPI ID—or just paste it directly without any command.",
+                    "verdict": "INFO",
+                    "risk_score": 0,
+                    "buttons": []
+                }
+            content = rest_text
+            force_analyze = True
+
     # 3. Detect Language
-    target_language = language_hint if language_hint in ["hi", "te", "en"] else "en"
+    target_language = language_hint if language_hint in ["hi", "te", "en"] else get_user_language(sender_hash)
 
     # 4. Handle Voice Notes
     if content_type == "voice":
@@ -358,8 +438,11 @@ async def process_channel_submission(
         text_content = str(content).strip()
 
         # 5a. Intent Classification: Route how-to, emergency, small-talk, and unclear to Knowledge Base
-        intent_res = intent_classifier.classify(text_content)
-        if intent_res.intent != INTENT_ANALYZE:
+        if not force_analyze:
+            intent_res = intent_classifier.classify(text_content)
+        else:
+            intent_res = None
+        if intent_res is not None and intent_res.intent != INTENT_ANALYZE:
             chat_res = assistant_service.analyze_and_respond(
                 AssistantChatRequest(message=text_content, language=target_language)
             )
