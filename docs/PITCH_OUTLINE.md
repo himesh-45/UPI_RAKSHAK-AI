@@ -65,7 +65,7 @@
   - **0.8810 15-Class NLP Macro-F1** (Gold v1) / **0.8233** (Gold v2).
   - **Median ~32 ms CPU Text Inference**: On AMD Ryzen AI 5 340 CPU (~100 ms with synchronous SQLite audit logging); 25.0 req/s under 50 sustained concurrent clients (0 errors).
   - **165+ passing unit, integration, property, security, and packaging tests**.
-  - **Omnichannel Protection**: Live Telegram Bot (`@upi_rakshak_bot`) with salted SHA-256 privacy. (WhatsApp integration is a planned future channel requiring Meta Business API approval).
+  - **Omnichannel Protection**: Live Telegram Bot (`@upi_rakshak2_bot`) with salted SHA-256 privacy. (WhatsApp integration is a planned future channel requiring Meta Business API approval).
   - **Digital Arrest Extortion Engine**: Multi-factor coercion detection with CrPC 41 / BNSS 35 legal truth grounding.
   - **Live Mobile Judge Bench (`/try`)**: Instant QR codes for smartphones and 1-click adversary scenarios.
 

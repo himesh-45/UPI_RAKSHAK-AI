@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   QrCode, Shield, Smartphone, Send, MessageSquare,
   CheckCircle2, AlertTriangle, ArrowRight, Printer, Sparkles, Scale,
@@ -58,7 +58,27 @@ export default function JudgeTryPage() {
   const [copiedId, setCopiedId] = useState(null);
 
   const originUrl = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:5173';
-  const telegramBotUrl = 'https://t.me/upi_rakshak_bot';
+  const [telegramInfo, setTelegramInfo] = useState({
+    bot_username: 'upi_rakshak2_bot',
+    bot_url: 'https://t.me/upi_rakshak2_bot',
+  });
+
+  useEffect(() => {
+    fetch('/api/channels/telegram/info')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.bot_url && data?.bot_username) {
+          setTelegramInfo({
+            bot_username: data.bot_username,
+            bot_url: data.bot_url,
+          });
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const telegramBotUrl = telegramInfo.bot_url;
+  const telegramBotUsername = telegramInfo.bot_username;
 
   const handleRunAnalysis = async (testItem) => {
     setSelectedTest(testItem);
@@ -165,7 +185,7 @@ export default function JudgeTryPage() {
               <Send className="w-5 h-5" />
             </div>
             <h3 className="font-bold text-ink text-sm">Telegram Bot</h3>
-            <p className="text-xs text-ink-muted mt-1 mb-4">Forward SMS or paste screenshots to @upi_rakshak_bot</p>
+            <p className="text-xs text-ink-muted mt-1 mb-4">Forward SMS or paste screenshots to @{telegramBotUsername}</p>
             <div className="bg-white p-2.5 rounded-2xl border border-border shadow-inner">
               <img
                 src={`/api/report/generate-qr?text=${encodeURIComponent(telegramBotUrl)}`}
@@ -179,7 +199,7 @@ export default function JudgeTryPage() {
               rel="noopener noreferrer"
               className="mt-4 text-xs font-bold text-sky-400 hover:text-sky-300 flex items-center gap-1 hover:underline"
             >
-              <span>t.me/upi_rakshak_bot</span>
+              <span>t.me/{telegramBotUsername}</span>
               <ExternalLink className="w-3.5 h-3.5" />
             </a>
           </div>

@@ -13,12 +13,42 @@ logger = logging.getLogger("telegram_bot")
 router = APIRouter(prefix="/channels/telegram", tags=["Telegram Bot"])
 
 TELEGRAM_API_BASE = "https://api.telegram.org/bot"
+_POLLING_TASK: Optional[asyncio.Task] = None
+_WEBHOOK_TASK: Optional[asyncio.Task] = None
 
 def _clean_token() -> Optional[str]:
     tok = settings.TELEGRAM_BOT_TOKEN or os.getenv("TELEGRAM_BOT_TOKEN")
     if tok:
         return tok.strip('"\n ')
     return None
+
+def get_configured_bot_username() -> str:
+    raw = os.getenv("TELEGRAM_BOT_USERNAME") or settings.TELEGRAM_BOT_USERNAME or "upi_rakshak2_bot"
+    cleaned = raw.strip().strip('"\' ').lstrip("@")
+    return cleaned or "upi_rakshak2_bot"
+
+def get_telegram_info() -> Dict[str, Any]:
+    username = get_configured_bot_username()
+    webhook_base = (settings.TELEGRAM_WEBHOOK_URL or os.getenv("TELEGRAM_WEBHOOK_URL") or os.getenv("RENDER_EXTERNAL_URL") or "").strip()
+    if webhook_base:
+        mode = "webhook"
+    elif settings.TELEGRAM_POLLING_ENABLED:
+        mode = "polling"
+    else:
+        mode = "webhook_manual"
+    return {
+        "channel": "telegram",
+        "bot_username": username,
+        "bot_url": f"https://t.me/{username}",
+        "configured": bool(_clean_token()),
+        "webhook_path": "/api/channels/telegram/webhook",
+        "mode": mode,
+    }
+
+@router.get("/info")
+def telegram_channel_info():
+    """Returns non-sensitive public Telegram bot metadata (handle, deep link, configuration state)."""
+    return get_telegram_info()
 
 def get_telegram_client() -> Optional[httpx.AsyncClient]:
     token = _clean_token()
@@ -177,7 +207,7 @@ async def handle_telegram_update(update: Dict[str, Any]) -> Dict[str, Any]:
 
     # In groups: only respond when explicitly mentioned or replied to
     if is_group:
-        bot_username = os.getenv("TELEGRAM_BOT_USERNAME", "upirakshak_bot").lower()
+        bot_username = get_configured_bot_username().lower()
         text_content = message.get("text", "") or message.get("caption", "")
         entities = message.get("entities", [])
         is_mentioned = False
@@ -324,6 +354,103 @@ async def run_polling_bot():
             except Exception as e:
                 print(f"[Telegram Bot Polling Error]: {e}", flush=True)
                 await asyncio.sleep(5)
+
+async def register_telegram_webhook(base_url: Optional[str] = None) -> Dict[str, Any]:
+    """
+    Verifies the configured Telegram Bot token via getMe and registers the
+    production HTTPS webhook if a public base URL (TELEGRAM_WEBHOOK_URL or
+    RENDER_EXTERNAL_URL) is available. Never logs or returns raw secrets.
+    """
+    token = _clean_token()
+    if not token:
+        return {"registered": False, "reason": "missing_token"}
+
+    target_base = (
+        base_url
+        or settings.TELEGRAM_WEBHOOK_URL
+        or os.getenv("TELEGRAM_WEBHOOK_URL")
+        or os.getenv("RENDER_EXTERNAL_URL")
+        or ""
+    ).strip().rstrip("/")
+    if not target_base:
+        return {"registered": False, "reason": "no_public_url"}
+
+    if target_base.endswith("/api/channels/telegram/webhook"):
+        webhook_url = target_base
+    else:
+        webhook_url = f"{target_base}/api/channels/telegram/webhook"
+
+    expected_user = get_configured_bot_username().lower()
+    verified_user = None
+    async with httpx.AsyncClient(timeout=15.0, verify=False) as client:
+        try:
+            me_res = await client.get(f"{TELEGRAM_API_BASE}{token}/getMe")
+            if me_res.status_code == 200:
+                verified_user = me_res.json().get("result", {}).get("username")
+                if verified_user and verified_user.lower() != expected_user:
+                    logger.warning(
+                        f"Configured TELEGRAM_BOT_USERNAME=@{expected_user} differs from token owner @{verified_user}."
+                    )
+        except Exception as e:
+            logger.warning(f"Telegram getMe check failed: {e}")
+
+        payload: Dict[str, Any] = {"url": webhook_url, "drop_pending_updates": False}
+        if settings.TELEGRAM_WEBHOOK_SECRET:
+            payload["secret_token"] = settings.TELEGRAM_WEBHOOK_SECRET
+
+        try:
+            res = await client.post(f"{TELEGRAM_API_BASE}{token}/setWebhook", json=payload)
+            ok = res.status_code == 200 and res.json().get("ok", False)
+            if ok:
+                logger.info(f"Telegram webhook registered for @{verified_user or expected_user} -> {webhook_url}")
+            else:
+                logger.warning(f"Telegram setWebhook returned {res.status_code}: {res.text[:200]}")
+            return {
+                "registered": ok,
+                "webhook_url": webhook_url,
+                "verified_username": verified_user,
+            }
+        except Exception as e:
+            logger.warning(f"Telegram setWebhook error: {e}")
+            return {"registered": False, "reason": "request_error"}
+
+async def start_telegram_background_tasks():
+    """
+    Starts Telegram webhook registration or optional background polling on FastAPI startup.
+    Skipped automatically during automated test runs.
+    """
+    global _POLLING_TASK, _WEBHOOK_TASK
+    if "pytest" in sys.modules or os.getenv("PYTEST_CURRENT_TEST"):
+        return
+
+    token = _clean_token()
+    if not token:
+        return
+
+    public_url = (
+        settings.TELEGRAM_WEBHOOK_URL
+        or os.getenv("TELEGRAM_WEBHOOK_URL")
+        or os.getenv("RENDER_EXTERNAL_URL")
+        or ""
+    ).strip()
+
+    if public_url:
+        _WEBHOOK_TASK = asyncio.create_task(register_telegram_webhook(public_url))
+    elif settings.TELEGRAM_POLLING_ENABLED:
+        _POLLING_TASK = asyncio.create_task(run_polling_bot())
+
+async def stop_telegram_background_tasks():
+    """Cancels background Telegram tasks cleanly on application shutdown."""
+    global _POLLING_TASK, _WEBHOOK_TASK
+    for task in (_WEBHOOK_TASK, _POLLING_TASK):
+        if task and not task.done():
+            task.cancel()
+            try:
+                await task
+            except asyncio.CancelledError:
+                pass
+    _WEBHOOK_TASK = None
+    _POLLING_TASK = None
 
 if __name__ == "__main__":
     if "--poll" in sys.argv:

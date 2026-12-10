@@ -9,7 +9,7 @@ This document provides the definitive, second-by-second screen recording script 
 - **Resolution**: 1920x1080 (16:9), 60 FPS
 - **Audio**: Clean 48kHz microphone audio, studio voiceover
 - **Host**: `http://localhost:5173` (with clean browser profile, bookmarks bar hidden, 100% zoom)
-- **Live Channels**: Telegram Bot (`@upi_rakshak_bot`) open on mobile phone or desktop client
+- **Live Channels**: Telegram Bot (`@upi_rakshak2_bot`) open on mobile phone or desktop client
 
 ---
 

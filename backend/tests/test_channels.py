@@ -203,3 +203,98 @@ def test_share_card_generation_and_api():
     assert res_av.status_code == 200
     assert res_av.headers["content-type"] == "image/png"
 
+
+def test_telegram_info_endpoint_and_group_mention(monkeypatch):
+    """Verify public Telegram bot metadata endpoint and @upi_rakshak2_bot group mention matching."""
+    monkeypatch.setenv("TELEGRAM_BOT_USERNAME", "upi_rakshak2_bot")
+    monkeypatch.setattr(settings, "TELEGRAM_BOT_USERNAME", "upi_rakshak2_bot")
+
+    res = client.get("/api/channels/telegram/info")
+    assert res.status_code == 200
+    data = res.json()
+    assert data["channel"] == "telegram"
+    assert data["bot_username"] == "upi_rakshak2_bot"
+    assert data["bot_url"] == "https://t.me/upi_rakshak2_bot"
+    assert data["webhook_path"] == "/api/channels/telegram/webhook"
+    assert "token" not in json.dumps(data).lower() or "bot_token" not in data
+
+    # Group message mentioning @upi_rakshak2_bot should be processed
+    monkeypatch.setattr(settings, "TELEGRAM_WEBHOOK_SECRET", None)
+    mention_text = "@upi_rakshak2_bot Hello"
+    payload = {
+        "update_id": 888201,
+        "message": {
+            "chat": {"id": -100999, "type": "supergroup"},
+            "from": {"id": 55501},
+            "text": mention_text,
+            "entities": [{"type": "mention", "offset": 0, "length": len("@upi_rakshak2_bot")}],
+        },
+    }
+    res_mention = client.post("/api/channels/telegram/webhook", json=payload)
+    assert res_mention.status_code == 200
+    assert res_mention.json()["status"] == "success"
+
+    # Unmentioned group message must be ignored
+    payload_ignored = {
+        "update_id": 888202,
+        "message": {
+            "chat": {"id": -100999, "type": "supergroup"},
+            "from": {"id": 55502},
+            "text": "Random group chatter without bot mention",
+            "entities": [],
+        },
+    }
+    res_ignored = client.post("/api/channels/telegram/webhook", json=payload_ignored)
+    assert res_ignored.status_code == 200
+    assert res_ignored.json()["status"] == "group_ignored_no_mention"
+
+
+def test_register_telegram_webhook_uses_render_url(monkeypatch):
+    """Verify register_telegram_webhook builds Render webhook URL and passes secret_token."""
+    from backend.app.channels import telegram as tg_mod
+
+    captured_calls = []
+
+    class DummyResp:
+        def __init__(self, status_code, payload):
+            self.status_code = status_code
+            self._payload = payload
+            self.text = json.dumps(payload)
+
+        def json(self):
+            return self._payload
+
+    class DummyClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return False
+
+        async def get(self, url):
+            captured_calls.append(("GET", url, None))
+            return DummyResp(200, {"ok": True, "result": {"username": "upi_rakshak2_bot"}})
+
+        async def post(self, url, json=None):
+            captured_calls.append(("POST", url, json))
+            return DummyResp(200, {"ok": True, "result": True})
+
+    monkeypatch.setattr(settings, "TELEGRAM_BOT_TOKEN", "123456:TEST_TOKEN")
+    monkeypatch.setattr(settings, "TELEGRAM_BOT_USERNAME", "upi_rakshak2_bot")
+    monkeypatch.setattr(settings, "TELEGRAM_WEBHOOK_SECRET", "sec_123")
+    monkeypatch.setenv("RENDER_EXTERNAL_URL", "https://upi-rakshak-ai.onrender.com/")
+    monkeypatch.setattr(tg_mod.httpx, "AsyncClient", DummyClient)
+
+    result = asyncio.run(tg_mod.register_telegram_webhook())
+    assert result["registered"] is True
+    assert result["webhook_url"] == "https://upi-rakshak-ai.onrender.com/api/channels/telegram/webhook"
+    assert result["verified_username"] == "upi_rakshak2_bot"
+    post_calls = [c for c in captured_calls if c[0] == "POST"]
+    assert len(post_calls) == 1
+    assert post_calls[0][2]["url"] == "https://upi-rakshak-ai.onrender.com/api/channels/telegram/webhook"
+    assert post_calls[0][2]["secret_token"] == "sec_123"
+
+
