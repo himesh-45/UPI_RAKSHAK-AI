@@ -77,7 +77,7 @@ This checklist provides a structured protocol for a smooth, resilient live techn
 
 4. **Omnichannel & Digital Arrest Demonstration (2:00 - 2:40)**:
    - Navigate to `/try` (Judge Evaluation Bench).
-   - Display the real-time mobile QR codes: Web App and Telegram Bot (`@upi_rakshak_bot`).
+   - Display the real-time mobile QR codes: Web App and Telegram Bot (`@upi_rakshak2_bot`).
    - Run a quick scenario on `/arrest` (Digital Arrest Extortion) and highlight statutory legal grounding (**CrPC Section 41 / BNSS Section 35**).
    - On any High Risk result, click **"1930 Incident Summary"** and copy the pre-filled legal complaint narrative.
 

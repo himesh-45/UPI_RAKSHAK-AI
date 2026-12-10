@@ -45,8 +45,15 @@ app.add_middleware(
 )
 
 @app.on_event("startup")
-def on_startup():
+async def on_startup():
     init_admin()
+    from .channels.telegram import start_telegram_background_tasks
+    await start_telegram_background_tasks()
+
+@app.on_event("shutdown")
+async def on_shutdown():
+    from .channels.telegram import stop_telegram_background_tasks
+    await stop_telegram_background_tasks()
 
 @app.get("/api/health", tags=["Health"])
 def health_check():
@@ -54,6 +61,7 @@ def health_check():
     from .detectors.ocr_pipeline import ocr_pipeline
     from .detectors.url_scanner import url_scanner
     from .rag.retriever import rag_retriever
+    from .channels.telegram import get_telegram_info
 
     return {
         "status": "ok",
@@ -66,6 +74,9 @@ def health_check():
             "ocr_engine": ocr_pipeline.ocr_engine,
             "url_brands_indexed": len(url_scanner.all_legitimate_domains),
             "rag_knowledge_entries": len(rag_retriever.chunks)
+        },
+        "channels": {
+            "telegram": get_telegram_info()
         },
         "timestamp": datetime.datetime.utcnow().isoformat() + "Z"
     }

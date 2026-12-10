@@ -265,7 +265,18 @@ export default function DashboardPage({ token, onOpenLogin }) {
             <div className="text-2xl font-extrabold text-ink font-mono mt-0.5">
               {stats?.channel_breakdown?.telegram || 0}
             </div>
-            <div className="text-[10px] text-ink-faint">Salted SHA-256 Privacy</div>
+            <div className="text-[10px] text-ink-faint flex items-center gap-1.5 flex-wrap">
+              <span>Salted SHA-256 Privacy</span>
+              <span>•</span>
+              <a
+                href="https://t.me/upi_rakshak2_bot"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-teal hover:underline font-semibold"
+              >
+                @upi_rakshak2_bot ↗
+              </a>
+            </div>
           </div>
           <span className="text-2xl p-3 bg-navy text-teal rounded-xl border border-border">✈️</span>
         </div>

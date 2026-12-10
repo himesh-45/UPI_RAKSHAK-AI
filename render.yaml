@@ -19,5 +19,9 @@ services:
         value: admin@upirakshak.ai
       - key: TELEGRAM_BOT_TOKEN
         sync: false
+      - key: TELEGRAM_BOT_USERNAME
+        value: upi_rakshak2_bot
+      - key: TELEGRAM_WEBHOOK_SECRET
+        generateValue: true
       - key: SENDER_HASH_SALT
         generateValue: true

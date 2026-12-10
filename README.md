@@ -6,7 +6,7 @@
 **Your digital payment safety shield: paste a suspicious message, link, screenshot or QR code, and get a clear verdict, the evidence behind it, and what to do next, in English, Hindi and Telugu.**
 
 [![Live Demo](https://img.shields.io/badge/Live_Demo-upi--rakshak--ai.onrender.com-1FB5AD?style=for-the-badge)](https://upi-rakshak-ai.onrender.com)
-[![Telegram Bot](https://img.shields.io/badge/Telegram-@upi__rakshak__bot-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/upi_rakshak_bot)
+[![Telegram Bot](https://img.shields.io/badge/Telegram-@upi__rakshak2__bot-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/upi_rakshak2_bot)
 [![Judge Bench](https://img.shields.io/badge/Judge_Bench-/try-D9A441?style=for-the-badge)](https://upi-rakshak-ai.onrender.com/try)
 
 ![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
@@ -49,7 +49,7 @@ UPI Rakshak AI does not simply ask a chatbot whether a message is a scam. It run
 | **Digital Arrest Checker** | Paste a call transcript or voice-note transcript to detect police/CBI/customs impersonation and "stay on video call" coercion |
 | **Insights** | Public, aggregate-only dashboard: totals, categories, languages, channels, 7-day trend. Live data and simulated demo data are clearly separated |
 | **Admin Console** | Login-protected: system telemetry, moderation inbox, community entity registry, forensic audit log, and an exportable **1930 incident summary** built from masked data |
-| **Telegram bot** | Forward or paste a message to get the same checks in chat |
+| **Telegram bot** | Forward or paste a message to [@upi_rakshak2_bot](https://t.me/upi_rakshak2_bot) to get the same checks in chat |
 | **Judge Bench (`/try`)** | Scan-to-test QR codes, one-click adversarial scenarios, and a printable technical handout |
 | **Accessibility** | Elder mode, read-aloud, voice input (where the browser supports it), light/dark themes, responsive layout, installable PWA |
 
@@ -270,7 +270,7 @@ We would rather you hear these from us:
 - **Largely synthetic training data** and small gold sets; real-world performance will differ until blind testing is done.
 - **Telugu and Hindi quality needs native-speaker review** ([`docs/QA_LANGUAGE.md`](docs/QA_LANGUAGE.md)); OCR on poor-quality screenshots can fail.
 - **No live call interception.** Android does not allow normal apps to record calls; the digital-arrest checker works on pasted transcripts.
-- **Telegram only.** There is no WhatsApp bot (users can paste messages copied from any app).
+- **Telegram only.** WhatsApp integration is not active (planned future channel; users can paste messages copied from any app).
 - **The community database can be gamed** despite safeguards; it is a prototype.
 - **This is not an official government or bank tool.** For real incidents call **1930** or report at [cybercrime.gov.in](https://cybercrime.gov.in), and contact your bank.
 - **User-study results are pending.** The study harness is built ([`docs/USER_STUDY_REPORT.md`](docs/USER_STUDY_REPORT.md)); we do not claim outcomes we have not measured.

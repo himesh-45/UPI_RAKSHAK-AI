@@ -85,7 +85,10 @@ class Settings(BaseSettings):
 
     # Channel bot configuration (Telegram Bot)
     TELEGRAM_BOT_TOKEN: Optional[str] = os.getenv("TELEGRAM_BOT_TOKEN", None)
+    TELEGRAM_BOT_USERNAME: str = os.getenv("TELEGRAM_BOT_USERNAME", "upi_rakshak2_bot").strip().lstrip("@") or "upi_rakshak2_bot"
     TELEGRAM_WEBHOOK_SECRET: Optional[str] = os.getenv("TELEGRAM_WEBHOOK_SECRET", None)
+    TELEGRAM_WEBHOOK_URL: Optional[str] = os.getenv("TELEGRAM_WEBHOOK_URL", None)
+    TELEGRAM_POLLING_ENABLED: bool = os.getenv("TELEGRAM_POLLING_ENABLED", "false").lower() == "true"
 
     # Channel privacy & rate limiting
     SENDER_HASH_SALT: str = os.getenv("SENDER_HASH_SALT", "upi_rakshak_salt_2026_demo")

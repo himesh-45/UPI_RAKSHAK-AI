@@ -68,7 +68,9 @@ Deploying UPI Rakshak AI on Render (render.com) provides an instant, public HTTP
    - `JWT_SECRET`: `<generated_random_secret>`
    - `ADMIN_EMAIL`: `admin@upirakshak.ai`
    - `SENDER_HASH_SALT`: `<random_salt>`
-   - `TELEGRAM_BOT_TOKEN`: `9270859974:AAFkXi6GE9k64x81oPxODkmmDnRu5jj61-Q`
+   - `TELEGRAM_BOT_USERNAME`: `upi_rakshak2_bot`
+   - `TELEGRAM_BOT_TOKEN`: `<your_telegram_bot_token_from_BotFather>`
+   - `TELEGRAM_WEBHOOK_SECRET`: `<random_webhook_secret>`
 5. Click **Deploy Web Service**.
 
 ---

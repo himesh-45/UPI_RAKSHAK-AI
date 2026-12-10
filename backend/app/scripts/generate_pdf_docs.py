@@ -501,7 +501,7 @@ def generate_documentation_html() -> str:
 
   <h2>2.2 Component Responsibilities</h2>
   <ul>
-    <li><strong>Client Surface (Web PWA & Telegram):</strong> Responsive Single Page Application (React 19, Tailwind CSS 3) supporting desktop, tablet, and mobile views. Provides immediate offline evaluation, audio synthesis via Web Speech API, camera/file upload for screenshots and QR codes, and a Telegram bot adapter (`@upi_rakshak_bot`).</li>
+    <li><strong>Client Surface (Web PWA & Telegram):</strong> Responsive Single Page Application (React 19, Tailwind CSS 3) supporting desktop, tablet, and mobile views. Provides immediate offline evaluation, audio synthesis via Web Speech API, camera/file upload for screenshots and QR codes, and a Telegram bot adapter (`@upi_rakshak2_bot` / <code>t.me/upi_rakshak2_bot</code>).</li>
     <li><strong>Edge FastAPI Service:</strong> High-throughput asynchronous REST server exposing `/api/analyze/text`, `/api/analyze/url`, `/api/analyze/image`, `/api/check-vpa`, `/api/assistant/chat`, and `/api/admin/*`.</li>
     <li><strong>Multi-Signal Risk Fusion Engine:</strong> Fuses isolated scores from 8 independent detectors into a normalized 0–100 integer risk score, categorizes the verdict into `SAFE` (0–34), `SUSPICIOUS` (35–69), or `CRITICAL DANGER` (70–100), and emits an explainable point-by-point additive waterfall.</li>
     <li><strong>Grounded Regulatory RAG Knowledge Base:</strong> 93 verified regulatory circulars from RBI, NPCI, I4C, and IT Act sections indexed via TF-IDF vector embeddings for sub-millisecond retrieval.</li>

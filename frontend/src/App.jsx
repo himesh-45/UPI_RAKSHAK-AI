@@ -101,13 +101,22 @@ function AppContent() {
           Prototype for consumer protection. Always confirm suspicious transactions with your bank.
           National Cyber Crime Reporting Helpline: <strong className="text-ink">1930</strong> • <strong className="text-teal">cybercrime.gov.in</strong>
         </p>
-        <div className="mt-2.5 flex items-center justify-center gap-4 text-[11px]">
+        <div className="mt-2.5 flex flex-wrap items-center justify-center gap-4 text-[11px]">
           <button
             onClick={() => setLlmModalOpen(true)}
             className="text-ink-muted hover:text-teal underline underline-offset-4 transition cursor-pointer"
           >
             How we compare to a chatbot
           </button>
+          <span>•</span>
+          <a
+            href="https://t.me/upi_rakshak2_bot"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-ink-muted hover:text-teal underline underline-offset-4 transition"
+          >
+            Telegram Bot (@upi_rakshak2_bot)
+          </a>
           <span>•</span>
           <button
             onClick={() => setActiveTab('about')}

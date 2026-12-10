@@ -1,6 +1,6 @@
 # Official Bot Profile & Configuration Guide (Telegram)
 
-> **Profile Identifier**: `@UPIRakshakBot`  
+> **Profile Identifier**: `@upi_rakshak2_bot` (`https://t.me/upi_rakshak2_bot`)  
 > **Bot Name**: `UPI Rakshak Guardian`  
 > **Avatar Asset**: `docs/assets/guardian_avatar.png` (640x640 PNG, high-contrast cyber guardian emblem)  
 > **Roadmap Note**: WhatsApp integration is a planned future channel (requires Meta Business API approval).

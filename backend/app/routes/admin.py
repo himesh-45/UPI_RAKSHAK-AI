@@ -53,11 +53,17 @@ def get_system_info(
     minutes, seconds = divmod(rem, 60)
     uptime_str = f"{hours}h {minutes}m {seconds}s"
 
+    from ..channels.telegram import get_telegram_info
+
     data = {
         "status": "healthy",
         "service": "UPI Rakshak AI Admin Console",
         "version": "2.0.0",
         "uptime": uptime_str,
+        "channels": {
+            "web": {"status": "active"},
+            "telegram": get_telegram_info()
+        },
         "models": {
             "nlp_classifier": "Multilingual N-gram Hybrid + Platt Sigmoid v2.0",
             "rule_engine": "Negation-Aware Contextual Rules v2.1",
