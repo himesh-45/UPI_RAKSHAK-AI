@@ -2,6 +2,7 @@ import { useState, useEffect, createContext, useContext } from 'react';
 import en from './en.json';
 import hi from './hi.json';
 import te from './te.json';
+import { startAutoTranslate } from './autoTranslate';
 
 const dictionaries = { en, hi, te };
 
@@ -11,6 +12,12 @@ export function TranslationProvider({ children }) {
   const [language, setLanguageState] = useState(() => {
     return localStorage.getItem('upi_rakshak_lang') || 'en';
   });
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+    if (language === 'en') return undefined;
+    return startAutoTranslate(language);
+  }, [language]);
 
   const setLanguage = (lang) => {
     if (dictionaries[lang]) {

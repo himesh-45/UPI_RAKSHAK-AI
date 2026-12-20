@@ -13,11 +13,11 @@ export async function analyzeText(text, language = 'auto', saveHistory = true, d
   return res.json();
 }
 
-export async function analyzeUrl(url, saveHistory = true, dataSource = 'live_user') {
+export async function analyzeUrl(url, saveHistory = true, dataSource = 'live_user', language = 'auto') {
   const res = await fetch(`${BASE_URL}/analyze/url`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ url, save_history: saveHistory, data_source: dataSource })
+    body: JSON.stringify({ url, language, save_history: saveHistory, data_source: dataSource })
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));

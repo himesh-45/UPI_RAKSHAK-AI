@@ -87,7 +87,7 @@ export default function FamilyElderMode({
       sub: "Simplified high-contrast view for elders"
     },
     hi: {
-      toggle: "बुजुर्ग मोड (Elder Mode)",
+      toggle: "बुज़ुर्ग मोड",
       btn1: "संदेश की जांच करें",
       btn2: "1930 पर तुरंत कॉल करें",
       btn3: "क्या यह सुरक्षित है?",
@@ -96,7 +96,7 @@ export default function FamilyElderMode({
       sub: "बुजुर्गों के लिए सरल और बड़ा डिस्प्ले"
     },
     te: {
-      toggle: "ఎల్డర్ మోడ్ (Elder Mode)",
+      toggle: "పెద్దల మోడ్",
       btn1: "మెసేజ్ తనిఖీ చేయండి",
       btn2: "1930 కు కాల్ చేయండి",
       btn3: "ఇది సురక్షితమేనా?",

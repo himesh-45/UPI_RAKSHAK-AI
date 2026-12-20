@@ -121,7 +121,7 @@ export default function AnalyzerPage() {
         result = await analyzeText(textInput, language, saveHistory);
       } else if (activeInputTab === 'url') {
         if (!urlInput.trim()) throw new Error('Please enter a URL to inspect.');
-        result = await analyzeUrl(urlInput, saveHistory);
+        result = await analyzeUrl(urlInput, saveHistory, 'live_user', language);
       } else if (activeInputTab === 'image') {
         if (!selectedFile) throw new Error('Please upload an image screenshot or QR code.');
         const formData = new FormData();

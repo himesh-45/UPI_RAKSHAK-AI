@@ -83,7 +83,8 @@ def analyze_url(req: UrlAnalysisRequest, db: Session = Depends(get_db)):
         text=url,
         nlp_result=nlp_res,
         rule_result=rule_res,
-        url_results=url_res
+        url_results=url_res,
+        language_override=req.language
     )
 
     masked = mask_sensitive_data(url)

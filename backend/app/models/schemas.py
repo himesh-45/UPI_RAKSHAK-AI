@@ -71,6 +71,7 @@ class TextAnalysisRequest(BaseModel):
 
 class UrlAnalysisRequest(BaseModel):
     url: str = Field(min_length=3, max_length=2048)
+    language: Optional[str] = "auto"
     save_history: bool = True
     data_source: Optional[str] = "live_user"
 
