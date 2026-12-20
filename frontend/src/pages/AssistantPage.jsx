@@ -318,11 +318,11 @@ export default function AssistantPage() {
         <div className="flex items-center gap-1.5 sm:gap-2">
           {/* Telegram Bot Direct Link */}
           <a
-            href="https://t.me/upi_rakshak2_bot"
+            href="https://t.me/upi_rakshak_bot"
             target="_blank"
             rel="noopener noreferrer"
             className="hidden sm:flex items-center gap-1 px-2.5 py-1 rounded-lg bg-navy hover:bg-navy-raised text-[11px] text-teal border border-teal/40 transition-colors font-medium"
-            title="Chat with UPI Rakshak AI on Telegram (@upi_rakshak2_bot)"
+            title="Chat with UPI Rakshak AI on Telegram (@upi_rakshak_bot)"
           >
             <Send className="w-3 h-3 text-teal" />
             <span>Telegram Bot</span>

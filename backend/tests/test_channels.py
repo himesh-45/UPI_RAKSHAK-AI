@@ -208,29 +208,34 @@ def test_share_card_generation_and_api():
 
 
 def test_telegram_info_endpoint_and_group_mention(monkeypatch):
-    """Verify public Telegram bot metadata endpoint and @upi_rakshak2_bot group mention matching."""
-    monkeypatch.setenv("TELEGRAM_BOT_USERNAME", "upi_rakshak2_bot")
-    monkeypatch.setattr(settings, "TELEGRAM_BOT_USERNAME", "upi_rakshak2_bot")
+    """Verify public Telegram bot metadata endpoint and @upi_rakshak_bot group mention matching."""
+    monkeypatch.setenv("TELEGRAM_BOT_USERNAME", "upi_rakshak_bot")
+    # Never use a real token from a local .env: no network calls, no webhook secret
+    monkeypatch.setattr(settings, "TELEGRAM_BOT_TOKEN", None)
+    monkeypatch.delenv("TELEGRAM_BOT_TOKEN", raising=False)
+    monkeypatch.setattr(settings, "TELEGRAM_WEBHOOK_SECRET", None)
+    monkeypatch.delenv("TELEGRAM_WEBHOOK_SECRET", raising=False)
+    monkeypatch.setattr(settings, "TELEGRAM_BOT_USERNAME", "upi_rakshak_bot")
 
     res = client.get("/api/channels/telegram/info")
     assert res.status_code == 200
     data = res.json()
     assert data["channel"] == "telegram"
-    assert data["bot_username"] == "upi_rakshak2_bot"
-    assert data["bot_url"] == "https://t.me/upi_rakshak2_bot"
+    assert data["bot_username"] == "upi_rakshak_bot"
+    assert data["bot_url"] == "https://t.me/upi_rakshak_bot"
     assert data["webhook_path"] == "/api/channels/telegram/webhook"
     assert "token" not in json.dumps(data).lower() or "bot_token" not in data
 
-    # Group message mentioning @upi_rakshak2_bot should be processed
+    # Group message mentioning @upi_rakshak_bot should be processed
     monkeypatch.setattr(settings, "TELEGRAM_WEBHOOK_SECRET", None)
-    mention_text = "@upi_rakshak2_bot Hello"
+    mention_text = "@upi_rakshak_bot Hello"
     payload = {
         "update_id": 888201,
         "message": {
             "chat": {"id": -100999, "type": "supergroup"},
             "from": {"id": 55501},
             "text": mention_text,
-            "entities": [{"type": "mention", "offset": 0, "length": len("@upi_rakshak2_bot")}],
+            "entities": [{"type": "mention", "offset": 0, "length": len("@upi_rakshak_bot")}],
         },
     }
     res_mention = client.post("/api/channels/telegram/webhook", json=payload)
@@ -279,14 +284,14 @@ def test_register_telegram_webhook_uses_render_url(monkeypatch):
 
         async def get(self, url):
             captured_calls.append(("GET", url, None))
-            return DummyResp(200, {"ok": True, "result": {"username": "upi_rakshak2_bot"}})
+            return DummyResp(200, {"ok": True, "result": {"username": "upi_rakshak_bot"}})
 
         async def post(self, url, json=None):
             captured_calls.append(("POST", url, json))
             return DummyResp(200, {"ok": True, "result": True})
 
     monkeypatch.setattr(settings, "TELEGRAM_BOT_TOKEN", "123456:TEST_TOKEN")
-    monkeypatch.setattr(settings, "TELEGRAM_BOT_USERNAME", "upi_rakshak2_bot")
+    monkeypatch.setattr(settings, "TELEGRAM_BOT_USERNAME", "upi_rakshak_bot")
     monkeypatch.setattr(settings, "TELEGRAM_WEBHOOK_SECRET", "sec_123")
     monkeypatch.setenv("RENDER_EXTERNAL_URL", "https://upi-rakshak-ai.onrender.com/")
     monkeypatch.setattr(tg_mod.httpx, "AsyncClient", DummyClient)
@@ -294,7 +299,7 @@ def test_register_telegram_webhook_uses_render_url(monkeypatch):
     result = asyncio.run(tg_mod.register_telegram_webhook())
     assert result["registered"] is True
     assert result["webhook_url"] == "https://upi-rakshak-ai.onrender.com/api/channels/telegram/webhook"
-    assert result["verified_username"] == "upi_rakshak2_bot"
+    assert result["verified_username"] == "upi_rakshak_bot"
     assert result["commands_registered"] is True
     webhook_calls = [c for c in captured_calls if c[0] == "POST" and "setWebhook" in c[1]]
     cmd_calls = [c for c in captured_calls if c[0] == "POST" and "setMyCommands" in c[1]]
@@ -319,7 +324,7 @@ def test_telegram_webhook_secret_sanitization(monkeypatch):
         "message": {
             "chat": {"id": 9901, "type": "private"},
             "from": {"id": 9901},
-            "text": "/start@upi_rakshak2_bot",
+            "text": "/start@upi_rakshak_bot",
         },
     }
     res_ok = client.post(
@@ -337,7 +342,7 @@ def test_telegram_slash_commands_and_language_state():
         channel="telegram",
         sender_id="cmd_user_1",
         content_type="text",
-        content="/check@upi_rakshak2_bot Alert: Rs 49,999 debited from your account. Call +91-9876543210 immediately.",
+        content="/check@upi_rakshak_bot Alert: Rs 49,999 debited from your account. Call +91-9876543210 immediately.",
         data_source="test_traffic",
     ))
     assert res_check["verdict"] in ["HIGH RISK", "SUSPICIOUS"]

@@ -63,9 +63,9 @@ def _get_effective_webhook_secret() -> Optional[str]:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 def get_configured_bot_username() -> str:
-    raw = os.getenv("TELEGRAM_BOT_USERNAME") or settings.TELEGRAM_BOT_USERNAME or "upi_rakshak2_bot"
+    raw = os.getenv("TELEGRAM_BOT_USERNAME") or settings.TELEGRAM_BOT_USERNAME or "upi_rakshak_bot"
     cleaned = raw.strip().strip('"\' ').lstrip("@")
-    return cleaned or "upi_rakshak2_bot"
+    return cleaned or "upi_rakshak_bot"
 
 def get_telegram_info() -> Dict[str, Any]:
     username = get_configured_bot_username()

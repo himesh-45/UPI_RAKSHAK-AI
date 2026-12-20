@@ -59,8 +59,8 @@ export default function JudgeTryPage() {
 
   const originUrl = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:5173';
   const [telegramInfo, setTelegramInfo] = useState({
-    bot_username: 'upi_rakshak2_bot',
-    bot_url: 'https://t.me/upi_rakshak2_bot',
+    bot_username: 'upi_rakshak_bot',
+    bot_url: 'https://t.me/upi_rakshak_bot',
   });
 
   useEffect(() => {

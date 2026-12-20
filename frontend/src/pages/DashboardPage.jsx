@@ -269,12 +269,12 @@ export default function DashboardPage({ token, onOpenLogin }) {
               <span>Salted SHA-256 Privacy</span>
               <span>•</span>
               <a
-                href="https://t.me/upi_rakshak2_bot"
+                href="https://t.me/upi_rakshak_bot"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-teal hover:underline font-semibold"
               >
-                @upi_rakshak2_bot ↗
+                @upi_rakshak_bot ↗
               </a>
             </div>
           </div>

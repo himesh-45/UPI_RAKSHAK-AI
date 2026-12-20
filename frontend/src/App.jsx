@@ -110,12 +110,12 @@ function AppContent() {
           </button>
           <span>•</span>
           <a
-            href="https://t.me/upi_rakshak2_bot"
+            href="https://t.me/upi_rakshak_bot"
             target="_blank"
             rel="noopener noreferrer"
             className="text-ink-muted hover:text-teal underline underline-offset-4 transition"
           >
-            Telegram Bot (@upi_rakshak2_bot)
+            Telegram Bot (@upi_rakshak_bot)
           </a>
           <span>•</span>
           <button

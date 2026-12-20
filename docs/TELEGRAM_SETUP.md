@@ -1,6 +1,6 @@
 # 🤖 Telegram Bot Integration & Deployment Guide
 
-This guide details configuring, running, and testing the official **UPI Rakshak AI Telegram Bot** (`@upi_rakshak2_bot` — [t.me/upi_rakshak2_bot](https://t.me/upi_rakshak2_bot)).
+This guide details configuring, running, and testing the official **UPI Rakshak AI Telegram Bot** (`@upi_rakshak_bot` — [t.me/upi_rakshak_bot](https://t.me/upi_rakshak_bot)).
 
 ---
 
@@ -32,7 +32,7 @@ Add the following environment variables to your `.env`:
 ```bash
 # Telegram Bot Configuration
 TELEGRAM_BOT_TOKEN="your_telegram_bot_token_here"
-TELEGRAM_BOT_USERNAME="upi_rakshak2_bot"
+TELEGRAM_BOT_USERNAME="upi_rakshak_bot"
 
 # Optional: Webhook Secret Token for Production
 TELEGRAM_WEBHOOK_SECRET="random_secure_hex_token"

@@ -14,7 +14,7 @@ services:
       - ADMIN_EMAIL=${ADMIN_EMAIL:-admin@upirakshak.ai}
       - ADMIN_PASSWORD=${ADMIN_PASSWORD:-}
       - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN:-}
-      - TELEGRAM_BOT_USERNAME=${TELEGRAM_BOT_USERNAME:-upi_rakshak2_bot}
+      - TELEGRAM_BOT_USERNAME=${TELEGRAM_BOT_USERNAME:-upi_rakshak_bot}
       - TELEGRAM_WEBHOOK_SECRET=${TELEGRAM_WEBHOOK_SECRET:-}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
