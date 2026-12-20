@@ -317,7 +317,7 @@ We would rather you hear these from us:
 ## 🤖 How this was built
 
 - **AI tools used for development:**  claude,gemini,chatgpt
-- **What the team did:** [IDEA AND SCOPE · SCAM CATEGORIES · DATA COLLECTION · REVIEWING AND CORRECTING AI OUTPUT · EVALUATION · TESTING · DEMO]
+- **What the team did:** chose the problem and scope, directed the AI tools, decided which changes to ship, and deployed the project. AI tools helped write the code, tests and documentation.
 - **How we checked the work:** automated tests, programmatic evaluation reports, honesty-gate tests, manual review of Telugu/Hindi text, and a planned blind evaluation.
 
 ## 👥 Team
