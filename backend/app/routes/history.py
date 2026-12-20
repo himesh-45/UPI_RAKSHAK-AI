@@ -4,7 +4,8 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 from sqlalchemy import desc
 from ..database import get_db
-from ..models.db_models import AnalysisHistory
+from ..models.db_models import AnalysisHistory, User
+from ..core.auth import get_current_admin
 
 router = APIRouter(prefix="/history", tags=["History & Audit"])
 
@@ -13,6 +14,7 @@ def get_history(
     filter_type: str = Query("all", pattern="^(all|live|simulated)$"),
     limit: int = Query(25, ge=1, le=100),
     offset: int = Query(0, ge=0),
+    current_admin: User = Depends(get_current_admin),
     db: Session = Depends(get_db)
 ):
     query = db.query(AnalysisHistory)

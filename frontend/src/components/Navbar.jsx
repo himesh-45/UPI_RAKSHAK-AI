@@ -246,7 +246,7 @@ export default function Navbar({
             </a>
 
             {/* Admin Incident & Feedback Alarm Bell (Real unread counts only) */}
-            <AdminAlarmBell onNavigateToDashboard={() => handleSelectTab(token ? 'admin' : 'dashboard')} />
+            {token && <AdminAlarmBell token={token} onNavigateToDashboard={() => handleSelectTab('admin')} />}
 
             {/* Language Switcher */}
             <div className="flex items-center bg-navy p-0.5 rounded-xl border border-border text-[11px] font-bold">

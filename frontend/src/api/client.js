@@ -77,8 +77,10 @@ export async function submitThreatReport(reportData) {
   return data;
 }
 
-export async function getAdminAlerts(limit = 30) {
-  const res = await fetch(`${BASE_URL}/dashboard/alerts?limit=${limit}`);
+export async function getAdminAlerts(token, limit = 30) {
+  const res = await fetch(`${BASE_URL}/dashboard/alerts?limit=${limit}`, {
+    headers: { Authorization: `Bearer ${token}` }
+  });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     throw new Error(err.detail || 'Failed to fetch admin alerts');
@@ -86,9 +88,10 @@ export async function getAdminAlerts(limit = 30) {
   return res.json();
 }
 
-export async function markAdminAlertsRead() {
+export async function markAdminAlertsRead(token) {
   const res = await fetch(`${BASE_URL}/dashboard/alerts/mark-read`, {
-    method: 'POST'
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` }
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
@@ -102,15 +105,6 @@ export async function getDashboardStats(scope = 'all', dataSource = 'live_user')
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     throw new Error(err.detail || 'Failed to load dashboard statistics');
-  }
-  return res.json();
-}
-
-export async function getHistory(filterType = 'all', limit = 25, offset = 0) {
-  const res = await fetch(`${BASE_URL}/history?filter_type=${filterType}&limit=${limit}&offset=${offset}`);
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.detail || 'Failed to load history');
   }
   return res.json();
 }

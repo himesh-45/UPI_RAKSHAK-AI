@@ -61,8 +61,10 @@ Scammers continuously mutate message text to bypass keyword filters:
    - The token is persisted to `backend/data/.admin_secret` (explicitly git-ignored) and printed once to stdout.
    - `.env.example` contains only non-sensitive placeholder templates.
 2. **JWT Secret:**
-   - `JWT_SECRET_KEY` falls back to an ephemeral token per process lifetime if undeclared in production environments.
-3. **Third-Party API Keys:**
+   - If `JWT_SECRET` is unset, or set to a value published in this repository, a random secret is generated and saved to `backend/data/.jwt_secret` (git-ignored), shared by all worker processes.
+3. **Login Throttling:**
+   - 5 failed logins from one client address within 5 minutes return HTTP 429. Counts are held in memory per worker process.
+4. **Third-Party API Keys:**
    - UPI Rakshak AI requires no third-party API keys (no OpenAI, Gemini, or Anthropic keys needed for detection). All detection and RAG retrieval runs locally without internet.
 
 ---

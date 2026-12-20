@@ -10,7 +10,7 @@ services:
       - "8000:8000"
     environment:
       - DATABASE_URL=sqlite:///./data/upi_rakshak.db
-      - JWT_SECRET=${JWT_SECRET:-upi_rakshak_demo_jwt_secret_key_2026_super_safe}
+      - JWT_SECRET=${JWT_SECRET:-}
       - ADMIN_EMAIL=${ADMIN_EMAIL:-admin@upirakshak.ai}
       - ADMIN_PASSWORD=${ADMIN_PASSWORD:-}
       - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN:-}

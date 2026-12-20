@@ -42,7 +42,7 @@ export function playAdminChime() {
   }
 }
 
-export default function AdminAlarmBell({ onNavigateToDashboard }) {
+export default function AdminAlarmBell({ token, onNavigateToDashboard }) {
   const [isOpen, setIsOpen] = useState(false);
   const [alerts, setAlerts] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -59,7 +59,7 @@ export default function AdminAlarmBell({ onNavigateToDashboard }) {
   // Fetch alerts from backend
   const fetchAlerts = async (silent = false) => {
     try {
-      const data = await getAdminAlerts(35);
+      const data = await getAdminAlerts(token, 35);
       if (data && Array.isArray(data.alerts)) {
         setAlerts(data.alerts);
 
@@ -172,7 +172,7 @@ export default function AdminAlarmBell({ onNavigateToDashboard }) {
 
   const handleMarkAllRead = async () => {
     try {
-      await markAdminAlertsRead();
+      await markAdminAlertsRead(token);
     } catch {
       // Ignore network errors on local
     }

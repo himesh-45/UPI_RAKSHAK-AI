@@ -5,7 +5,8 @@ from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 from sqlalchemy import desc
 from ..database import get_db
-from ..models.db_models import AnalysisHistory, ThreatReport, Feedback, CommunityReport
+from ..models.db_models import AnalysisHistory, ThreatReport, Feedback, CommunityReport, User
+from ..core.auth import get_current_admin
 from ..models.schemas import DashboardStatsResponse, AdminAlertsResponse, AdminAlertItem
 
 router = APIRouter(prefix="/dashboard", tags=["Admin Intelligence"])
@@ -37,6 +38,7 @@ def format_time_ago(dt: datetime.datetime) -> str:
 def get_admin_alerts(
     response: Response,
     limit: int = Query(30, ge=1, le=100),
+    current_admin: User = Depends(get_current_admin),
     db: Session = Depends(get_db)
 ):
     """
@@ -124,7 +126,10 @@ def get_admin_alerts(
     )
 
 @router.post("/alerts/mark-read")
-def mark_admin_alerts_read(db: Session = Depends(get_db)):
+def mark_admin_alerts_read(
+    current_admin: User = Depends(get_current_admin),
+    db: Session = Depends(get_db)
+):
     """
     Marks pending threat reports as reviewed to update the alarm status.
     """
@@ -238,7 +243,6 @@ def get_dashboard_stats(
         {
             "id": r.id,
             "input_type": r.input_type,
-            "raw_input_masked": r.raw_input_masked[:70] + ("..." if len(r.raw_input_masked) > 70 else ""),
             "verdict": r.verdict,
             "risk_score": r.risk_score,
             "detected_category": r.detected_category,

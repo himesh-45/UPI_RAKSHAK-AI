@@ -428,7 +428,6 @@ export default function DashboardPage({ token, onOpenLogin }) {
                 <th className="py-2.5 px-3">Verdict</th>
                 <th className="py-2.5 px-3">Score</th>
                 <th className="py-2.5 px-3">Category</th>
-                <th className="py-2.5 px-3">Masked Input</th>
                 <th className="py-2.5 px-3">Type</th>
                 <th className="py-2.5 px-3">Channel</th>
                 <th className="py-2.5 px-3">Origin</th>
@@ -447,7 +446,6 @@ export default function DashboardPage({ token, onOpenLogin }) {
                   </td>
                   <td className="py-3 px-3 font-mono font-bold text-ink">{item.risk_score}</td>
                   <td className="py-3 px-3 text-ink-muted">{item.detected_category.replace(/_/g, ' ')}</td>
-                  <td className="py-3 px-3 font-mono text-[11px] max-w-xs truncate text-ink-muted">{item.raw_input_masked}</td>
                   <td className="py-3 px-3 uppercase text-[10px] text-ink-faint font-bold">{item.input_type}</td>
                   <td className="py-3 px-3">
                     <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${

@@ -1,5 +1,6 @@
 import os
 import secrets
+import time
 from pydantic_settings import BaseSettings
 from typing import Optional
 
@@ -58,6 +59,38 @@ def _resolve_admin_password() -> str:
     print("=" * 68 + "\n")
     return gen_pwd
 
+# Values published in this repository: anyone can sign tokens with them
+_PUBLIC_JWT_SECRETS = {
+    "upi_rakshak_super_secret_jwt_key_2026_demo_key_999",
+    "upi_rakshak_demo_jwt_secret_key_2026_super_safe",
+    "upi_rakshak_prod_secret_key_change_in_env",
+    "replace_with_a_secure_jwt_secret_in_production_2026",
+}
+_JWT_SECRET_PATH = os.path.join(_BASE_DIR, "data", ".jwt_secret")
+
+def _resolve_jwt_secret(configured: str) -> str:
+    """
+    Returns the configured secret, or a random one saved to disk so that
+    every worker process signs and verifies with the same key.
+    """
+    configured = (configured or "").strip()
+    if configured and configured not in _PUBLIC_JWT_SECRETS:
+        return configured
+
+    os.makedirs(os.path.dirname(_JWT_SECRET_PATH), exist_ok=True)
+    try:
+        with open(_JWT_SECRET_PATH, "x", encoding="utf-8") as f:
+            f.write(secrets.token_urlsafe(48))
+    except FileExistsError:
+        pass
+    for _ in range(50):
+        with open(_JWT_SECRET_PATH, "r", encoding="utf-8") as f:
+            saved = f.read().strip()
+        if saved:
+            return saved
+        time.sleep(0.02)
+    raise RuntimeError(f"JWT secret file is empty, delete it and restart: {_JWT_SECRET_PATH}")
+
 class Settings(BaseSettings):
     PROJECT_NAME: str = "UPI Rakshak AI"
     VERSION: str = "2.0.0"
@@ -67,7 +100,7 @@ class Settings(BaseSettings):
     DATABASE_URL: str = os.getenv("DATABASE_URL", "sqlite:///./data/upi_rakshak.db")
     
     # Security & Auth
-    JWT_SECRET: str = os.getenv("JWT_SECRET", "upi_rakshak_super_secret_jwt_key_2026_demo_key_999")
+    JWT_SECRET: str = ""
     JWT_ALGORITHM: str = "HS256"
     JWT_EXPIRATION_MINUTES: int = 60 * 24  # 24 hours
     ADMIN_EMAIL: str = os.getenv("ADMIN_EMAIL", "admin@upirakshak.ai")
@@ -114,3 +147,4 @@ class Settings(BaseSettings):
         extra = "ignore"
 
 settings = Settings()
+settings.JWT_SECRET = _resolve_jwt_secret(settings.JWT_SECRET)

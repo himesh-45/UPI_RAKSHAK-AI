@@ -110,8 +110,12 @@ def test_api_dashboard_stats():
     assert "seeded_vs_live" in data
     assert data["seeded_vs_live"]["simulated"] >= 50
 
+def _admin_headers():
+    res = client.post("/api/auth/login", json={"email": settings.ADMIN_EMAIL, "password": settings.ADMIN_PASSWORD})
+    return {"Authorization": f"Bearer {res.json()['access_token']}"}
+
 def test_api_history_pagination():
-    res = client.get("/api/history?limit=10&offset=0&filter_type=all")
+    res = client.get("/api/history?limit=10&offset=0&filter_type=all", headers=_admin_headers())
     assert res.status_code == 200
     data = res.json()
     assert "items" in data
@@ -136,7 +140,7 @@ def test_api_auth_login_and_me():
     assert res_me.json()["email"] == settings.ADMIN_EMAIL
 
 def test_api_admin_alerts():
-    res = client.get("/api/dashboard/alerts")
+    res = client.get("/api/dashboard/alerts", headers=_admin_headers())
     assert res.status_code == 200
     data = res.json()
     assert "total_alerts" in data
@@ -161,7 +165,7 @@ def test_api_admin_alerts():
     })
     assert fb_res.status_code == 200
 
-    res_after = client.get("/api/dashboard/alerts")
+    res_after = client.get("/api/dashboard/alerts", headers=_admin_headers())
     assert res_after.status_code == 200
     latest_alerts = res_after.json()["alerts"]
     types = [a["type"] for a in latest_alerts[:5]]

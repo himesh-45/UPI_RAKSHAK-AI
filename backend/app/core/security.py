@@ -48,6 +48,31 @@ def rate_limiter(request: Request):
     valid_timestamps.append(now)
     RATE_LIMIT_STORE[client_ip] = valid_timestamps
 
+# Failed admin logins per client address (in memory, per worker process)
+LOGIN_FAILURES = defaultdict(list)
+MAX_LOGIN_FAILURES = 5
+LOGIN_WINDOW_SECONDS = 300
+
+def _login_key(request: Request) -> str:
+    client_host = request.client.host if request.client else "unknown"
+    forwarded_for = request.headers.get("x-forwarded-for")
+    # Use the last entry: the proxy appends it, while earlier ones are client-supplied
+    if forwarded_for and (TRUST_PROXY_HEADERS or client_host in TRUSTED_PROXIES):
+        return forwarded_for.split(",")[-1].strip()
+    return client_host
+
+def check_login_allowed(request: Request) -> str:
+    key = _login_key(request)
+    now = time.time()
+    recent = [ts for ts in LOGIN_FAILURES.get(key, []) if now - ts < LOGIN_WINDOW_SECONDS]
+    if len(recent) >= MAX_LOGIN_FAILURES:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many failed login attempts. Please try again in a few minutes."
+        )
+    LOGIN_FAILURES[key] = recent
+    return key
+
 def sanitize_text(text: str) -> str:
     """
     Sanitizes string inputs to prevent XSS and control character injection.

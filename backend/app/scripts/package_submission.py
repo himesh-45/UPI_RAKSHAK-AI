@@ -9,7 +9,7 @@ EXCLUDE_DIRS = {
 
 EXCLUDE_PATTERNS = [
     "*.db", "*.sqlite", "*.sqlite3", ".env", ".env.local",
-    ".admin_secret", "*.pyc", "*.pyo", "*.pyd", "*.log"
+    ".admin_secret", ".jwt_secret", "*.pyc", "*.pyo", "*.pyd", "*.log"
 ]
 
 def is_excluded(rel_path: str) -> bool:
