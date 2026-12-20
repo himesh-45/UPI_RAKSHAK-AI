@@ -3,6 +3,7 @@ import pytest
 from fastapi.testclient import TestClient
 from backend.app.main import app
 from backend.app.config import settings
+from backend.app.scripts.seed_db import seed_database
 
 client = TestClient(app)
 
@@ -102,13 +103,17 @@ def test_api_threat_report_submission():
     assert data["status"] == "PENDING_REVIEW"
 
 def test_api_dashboard_stats():
-    res = client.get("/api/dashboard/stats")
+    seed_database()
+    live = client.get("/api/dashboard/stats").json()
+    res = client.get("/api/dashboard/stats?data_source=all")
     assert res.status_code == 200
     data = res.json()
     assert data["total_analyses"] >= 10
     assert "category_distribution" in data
     assert "seeded_vs_live" in data
     assert data["seeded_vs_live"]["simulated"] >= 50
+    # Demo records must never be counted as live
+    assert live["total_analyses"] == data["seeded_vs_live"]["live"]
 
 def _admin_headers():
     res = client.post("/api/auth/login", json={"email": settings.ADMIN_EMAIL, "password": settings.ADMIN_PASSWORD})

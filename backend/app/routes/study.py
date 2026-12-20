@@ -14,6 +14,8 @@ from ..detectors.rule_engine import rule_engine
 from ..detectors.url_scanner import url_scanner
 from ..fusion.risk_engine import risk_engine
 from ..core.auth import get_current_admin
+from ..core.security import rate_limiter, csv_safe
+from ..core.masking import mask_sensitive_data
 
 router = APIRouter(prefix="/study", tags=["User Study"])
 
@@ -53,14 +55,14 @@ def get_study_items():
         for item in selected
     ]
 
-@router.post("/evaluate-item")
+@router.post("/evaluate-item", dependencies=[Depends(rate_limiter)])
 def evaluate_study_item(payload: Dict[str, str]):
     """
     Runs the live tool analysis on a study item and returns the verdict and top evidence.
     """
     text = payload.get("text", "")
-    if not text:
-        raise HTTPException(status_code=400, detail="Text required")
+    if not text or len(text) > 10000:
+        raise HTTPException(status_code=400, detail="Text required (up to 10000 characters)")
 
     nlp_res = nlp_classifier.predict(text)
     rule_res = rule_engine.evaluate(text)
@@ -82,7 +84,7 @@ def evaluate_study_item(payload: Dict[str, str]):
         "recommended_action": report.recommended_actions[0] if report.recommended_actions else "Verify sender through official channels."
     }
 
-@router.post("/submit")
+@router.post("/submit", dependencies=[Depends(rate_limiter)])
 def submit_study_responses(batch: StudyBatchSubmit, db: Session = Depends(get_db)):
     """
     Submits user responses for an anonymous study session.
@@ -126,7 +128,7 @@ def submit_study_responses(batch: StudyBatchSubmit, db: Session = Depends(get_db
             would_change_decision=resp.would_change.lower(),
             user_revised_guess=resp.revised_guess.lower() if resp.revised_guess else resp.user_guess.lower(),
             explanation_clarity=resp.clarity_rating or 5,
-            feedback_notes=resp.feedback or ""
+            feedback_notes=mask_sensitive_data(resp.feedback or "")
         )
         db.add(db_entry)
         records_added += 1
@@ -153,12 +155,12 @@ def export_study_csv(
     ])
 
     for r in rows:
-        writer.writerow([
+        writer.writerow([csv_safe(v) for v in [
             r.id, r.session_id, r.item_id, r.language, r.ground_truth_category,
             r.ground_truth_is_scam, r.user_guess, r.user_confidence, r.user_initial_correct,
             r.tool_verdict, r.tool_risk_score, r.tool_is_scam, r.tool_correct,
             r.would_change_decision, r.user_revised_guess, r.explanation_clarity, r.created_at
-        ])
+        ]])
 
     csv_data = output.getvalue()
     return Response(

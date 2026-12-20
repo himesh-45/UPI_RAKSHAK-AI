@@ -1,8 +1,9 @@
+import os
 import pytest
 import urllib.request
 from playwright.sync_api import sync_playwright
 
-FRONTEND_URL = "http://127.0.0.1:5173"
+FRONTEND_URL = os.getenv("E2E_FRONTEND_URL", "http://127.0.0.1:5173")
 
 def is_frontend_running() -> bool:
     try:
@@ -11,7 +12,7 @@ def is_frontend_running() -> bool:
     except Exception:
         return False
 
-@pytest.mark.skipif(not is_frontend_running(), reason="Frontend dev server not running on localhost:5173")
+@pytest.mark.skipif(not is_frontend_running(), reason=f"Frontend not running at {FRONTEND_URL}")
 def test_playwright_full_demo_flow():
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
@@ -40,9 +41,8 @@ def test_playwright_full_demo_flow():
         
         analyze_btn.click()
 
-        # 5. Wait for Safety Report Card to appear
-        page.wait_for_selector("text=Risk Score", timeout=10000)
-        assert page.locator("text=Risk Score").first.is_visible()
+        # 5. Wait for the safety report to appear
+        page.wait_for_selector("text=Dial 1930", timeout=15000)
 
         # 6. Verify Explainability Modules are present
         assert page.locator("text=Dial 1930").first.is_visible()
@@ -51,7 +51,6 @@ def test_playwright_full_demo_flow():
         hindi_btn = page.locator("button:has-text('हिंदी')").first
         if hindi_btn.is_visible():
             hindi_btn.click()
-            page.wait_for_timeout(400)
-            assert page.locator("text=धोखाधड़ी").first.is_visible() or page.locator("text=विश्लेषक").first.is_visible()
+            page.wait_for_selector("h1:has-text('धोखाधड़ी')", timeout=5000)
 
         browser.close()

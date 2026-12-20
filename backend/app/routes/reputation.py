@@ -5,6 +5,8 @@ from sqlalchemy.orm import Session
 from ..database import get_db
 from ..models.db_models import CommunityReport, CommunityDispute, User
 from ..core.auth import get_current_admin
+from ..core.security import rate_limiter, client_key
+from ..core.masking import mask_sensitive_data
 from ..core.community_reputation import (
     submit_community_report,
     lookup_community_reputation,
@@ -16,16 +18,16 @@ router = APIRouter(prefix="/reputation", tags=["Community Reputation"])
 
 class ReputationReportRequest(BaseModel):
     entity_type: str = Field(..., description="'vpa', 'phone', or 'url'")
-    entity_value: str = Field(..., min_length=3)
-    scam_category: str = Field(..., description="Suspected fraud category")
-    evidence_text: Optional[str] = None
+    entity_value: str = Field(..., min_length=3, max_length=2048)
+    scam_category: str = Field(..., max_length=100, description="Suspected fraud category")
+    evidence_text: Optional[str] = Field(None, max_length=2000)
 
 class ReputationDisputeRequest(BaseModel):
     entity_type: str = Field(..., description="'vpa', 'phone', or 'url'")
-    entity_value: str = Field(..., min_length=3)
-    claimant_email: str = Field(..., min_length=5)
-    dispute_reason: str = Field(..., min_length=10)
-    proof_url: Optional[str] = None
+    entity_value: str = Field(..., min_length=3, max_length=2048)
+    claimant_email: str = Field(..., min_length=5, max_length=254)
+    dispute_reason: str = Field(..., min_length=10, max_length=2000)
+    proof_url: Optional[str] = Field(None, max_length=2048)
 
 class ModerationActionRequest(BaseModel):
     report_id: int
@@ -35,7 +37,7 @@ class DisputeResolutionRequest(BaseModel):
     dispute_id: int
     action: str = Field(..., description="'APPROVE' or 'REJECT'")
 
-@router.post("/report")
+@router.post("/report", dependencies=[Depends(rate_limiter)])
 def report_scam_entity(
     req: ReputationReportRequest,
     request: Request
@@ -44,19 +46,19 @@ def report_scam_entity(
     Submits a community scam report for a suspicious VPA, phone number, or URL.
     Enforces anti-poisoning whitelist checks and 24h reporter rate limiting.
     """
-    client_ip = request.client.host if request.client else "127.0.0.1"
+    client_ip = client_key(request)
     res = submit_community_report(
         entity_type=req.entity_type,
         entity_value=req.entity_value,
         scam_category=req.scam_category,
         reporter_id=client_ip,
-        evidence_text=req.evidence_text
+        evidence_text=mask_sensitive_data(req.evidence_text)
     )
     if not res.get("success"):
         raise HTTPException(status_code=400, detail=res.get("error", "Failed to submit report"))
     return res
 
-@router.get("/lookup")
+@router.get("/lookup", dependencies=[Depends(rate_limiter)])
 def lookup_entity_reputation(
     entity_type: str = Query(..., pattern="^(vpa|phone|url|domain)$"),
     entity_value: str = Query(..., min_length=2)
@@ -66,7 +68,7 @@ def lookup_entity_reputation(
     """
     return lookup_community_reputation(entity_type, entity_value)
 
-@router.post("/dispute")
+@router.post("/dispute", dependencies=[Depends(rate_limiter)])
 def file_reputation_dispute(req: ReputationDisputeRequest):
     """
     Public dispute submission for legitimate merchants or consumers to appeal false flags.
@@ -75,7 +77,7 @@ def file_reputation_dispute(req: ReputationDisputeRequest):
         entity_type=req.entity_type,
         entity_value=req.entity_value,
         claimant_email=req.claimant_email,
-        dispute_reason=req.dispute_reason,
+        dispute_reason=mask_sensitive_data(req.dispute_reason),
         proof_url=req.proof_url
     )
     return res

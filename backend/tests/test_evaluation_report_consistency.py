@@ -84,7 +84,7 @@ def test_no_contradictory_metric_values():
 def test_model_honesty_panel_configuration():
     """
     Validates that ModelHonestyPanel:
-    1. Uses data directly from evaluation report JSON (passed 5 of 6 checks).
+    1. Uses data directly from evaluation report JSON (pass count matches the gate statuses).
     2. Has updated title 'How reliable is this tool?' and plain ECE explanation.
     3. Is removed from the home page main view, replaced with 'How accurate is this?' text link.
     4. Is rendered in AboutPage and JudgeTryPage ('For judges' area).
@@ -99,11 +99,12 @@ def test_model_honesty_panel_configuration():
         data = json.load(f)
 
     assert data["title"] == "How reliable is this tool?"
-    assert data["badge_text"] == "Passed 5 of 6 internal checks"
+    passed = sum(1 for g in data["gates"] if g["status"] == "PASSED")
+    assert data["badge_text"] == f"Passed {passed} of {len(data['gates'])} internal checks"
     assert data["ece_explanation"] == "Confidence scores are not yet perfectly calibrated."
     assert "Pending External Human Data Collection" in data["subtitle"]
-    assert data["passed_checks"] == 5
-    assert data["total_checks"] == 6
+    assert data["passed_checks"] == passed
+    assert data["total_checks"] == len(data["gates"])
 
     # Verify AnalyzerPage has "How accurate is this?" text link and does not render raw inline panel
     analyzer_path = os.path.join(repo_root, "frontend", "src", "pages", "AnalyzerPage.jsx")

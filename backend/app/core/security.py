@@ -53,7 +53,7 @@ LOGIN_FAILURES = defaultdict(list)
 MAX_LOGIN_FAILURES = 5
 LOGIN_WINDOW_SECONDS = 300
 
-def _login_key(request: Request) -> str:
+def client_key(request: Request) -> str:
     client_host = request.client.host if request.client else "unknown"
     forwarded_for = request.headers.get("x-forwarded-for")
     # Use the last entry: the proxy appends it, while earlier ones are client-supplied
@@ -62,7 +62,7 @@ def _login_key(request: Request) -> str:
     return client_host
 
 def check_login_allowed(request: Request) -> str:
-    key = _login_key(request)
+    key = client_key(request)
     now = time.time()
     recent = [ts for ts in LOGIN_FAILURES.get(key, []) if now - ts < LOGIN_WINDOW_SECONDS]
     if len(recent) >= MAX_LOGIN_FAILURES:
@@ -72,6 +72,12 @@ def check_login_allowed(request: Request) -> str:
         )
     LOGIN_FAILURES[key] = recent
     return key
+
+def csv_safe(value):
+    """Stops spreadsheet apps from running user-supplied text as a formula."""
+    if isinstance(value, str) and value.lstrip().startswith(("=", "+", "-", "@")):
+        return "'" + value
+    return value
 
 def sanitize_text(text: str) -> str:
     """

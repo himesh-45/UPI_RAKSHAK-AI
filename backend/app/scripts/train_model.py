@@ -1,5 +1,6 @@
 import os
 import json
+import unicodedata
 import joblib
 import numpy as np
 import pandas as pd
@@ -37,6 +38,19 @@ def compute_multiclass_ece(y_true, y_prob, classes: List[str], n_bins: int = 10)
             avg_confidence_in_bin = np.mean(confidences[in_bin])
             ece += np.abs(avg_confidence_in_bin - accuracy_in_bin) * prop_in_bin
     return float(ece)
+
+def overlap_key(text: str) -> str:
+    """Comparison key ignoring case, punctuation and spacing (keeps Indic vowel signs)."""
+    norm = text_normalizer.normalize(str(text)).lower()
+    return " ".join("".join(c if unicodedata.category(c)[0] in "LMN" else " " for c in norm).split())
+
+def drop_benchmark_overlap(df: pd.DataFrame, benchmark_paths: List[str]) -> pd.DataFrame:
+    """Removes training rows that also appear in a benchmark set."""
+    held_out = set()
+    for path in benchmark_paths:
+        with open(path, "r", encoding="utf-8") as f:
+            held_out.update(overlap_key(item["text"]) for item in json.load(f))
+    return df[~df["text"].apply(overlap_key).isin(held_out)].reset_index(drop=True)
 
 def build_feature_union():
     word_vectorizer = TfidfVectorizer(
@@ -76,6 +90,9 @@ def train_and_evaluate():
     print("=" * 65)
 
     df = pd.read_csv(data_path)
+    before = len(df)
+    df = drop_benchmark_overlap(df, [gold_v1_path, gold_v2_path])
+    print(f"Excluded {before - len(df)} rows that also appear in the gold benchmarks.")
     df["norm_text"] = df["text"].apply(text_normalizer.normalize)
     df = df.drop_duplicates(subset=["norm_text", "category"]).reset_index(drop=True)
     print(f"Corpus size after normalization & deduplication: {len(df)} samples.")

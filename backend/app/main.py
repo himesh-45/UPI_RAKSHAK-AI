@@ -1,10 +1,11 @@
 import datetime
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from .config import settings
 from .database import engine, Base, SessionLocal
 from .models.db_models import User
 from .core.auth import get_password_hash
+from .core.security import rate_limiter
 
 def init_admin():
     db = SessionLocal()
@@ -38,8 +39,9 @@ app = FastAPI(
 # CORS configuration
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Demo/local environment
-    allow_credentials=True,
+    # The built frontend is same-origin; only other origins need listing
+    allow_origins=[o.strip() for o in settings.ALLOWED_ORIGINS.split(",") if o.strip()],
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -84,9 +86,8 @@ def health_check():
 from .routes import analyze, assistant, report, dashboard, history, auth, study, reputation, admin
 from .channels.telegram import router as telegram_router
 from .database import get_db
-from fastapi import Depends
 
-@app.post("/api/feedback", response_model=analyze.UserFeedbackResponse, tags=["Threat Analysis"])
+@app.post("/api/feedback", response_model=analyze.UserFeedbackResponse, tags=["Threat Analysis"], dependencies=[Depends(rate_limiter)])
 def api_feedback_alias(req: analyze.UserFeedbackRequest, db: SessionLocal = Depends(get_db)):
     return analyze.submit_feedback(req, db)
 

@@ -349,12 +349,15 @@ def run_evaluation_suite():
 
     # Format Confusion Matrix for Gold v1
     classes = m1["classes"]
-    cm = confusion_matrix(m1["nlp_true"], m1["nlp_preds"], labels=classes)
-    cm_header = "| True \\ Pred | " + " | ".join(classes) + " |"
-    cm_divider = "| :--- | " + " | ".join([":---:"] * len(classes)) + " |"
+    cm_classes = classes + sorted(set(m1["nlp_preds"]) - set(classes))
+    cm = confusion_matrix(m1["nlp_true"], m1["nlp_preds"], labels=cm_classes)
+    cm_header = "| True \\ Pred | " + " | ".join(cm_classes) + " |"
+    cm_divider = "| :--- | " + " | ".join([":---:"] * len(cm_classes)) + " |"
     cm_rows = []
     for i, row in enumerate(cm):
-        r_str = f"| **{classes[i]}** | " + " | ".join(str(val) for val in row) + " |"
+        if i >= len(classes):
+            continue
+        r_str = f"| **{cm_classes[i]}** | " + " | ".join(str(val) for val in row) + " |"
         cm_rows.append(r_str)
     cm_table = "\n".join([cm_header, cm_divider] + cm_rows)
 
@@ -373,7 +376,7 @@ def run_evaluation_suite():
 > [!IMPORTANT]
 > **Strict Defensibility Standard (Programmatic Benchmark)**:
 > All metrics in this report are computed directly from evaluation code via `backend.app.scripts.evaluate_models`.
-> No numbers are manually typed. All gate statuses are derived directly from mathematical comparisons (`value >= target` or `value <= target`).
+> Benchmark results and gate statuses are computed by comparison with their targets. The load-test figures in section 9 are recorded from a separate run.
 > Targets are strictly uncompromised: 15-class Macro-F1 gate target is set to **0.8500**.
 > Both Gold Sets (v1 Frozen Benchmark and v2 Development Set) are evaluated individually with per-set gate determinations.
 
@@ -400,9 +403,9 @@ def run_evaluation_suite():
 ### Explanation of Gate Outcomes & Defensible Analysis:
 1. **Gold v1 15-Class Macro-F1 ({m1['macro_f1']:.4f})**: **{gate_v1_f1.replace('*', '')}** ({'exceeds' if m1['macro_f1'] >= 0.85 else 'below'} the 0.8500 quality target).
 2. **Gold v2 15-Class Macro-F1 ({m2['macro_f1']:.4f})**: **{gate_v2_f1.replace('*', '')}** ({'exceeds' if m2['macro_f1'] >= 0.85 else 'below'} the 0.8500 quality target).
-   - *Analysis*: Gold Test Set v2 was constructed with colloquial human phrasings (colloquial Hinglish, Romanized Telugu, WhatsApp forwards). With our targeted natural vocabulary enhancements, fine-grained 15-class attribution achieved {m2['macro_f1']:.4f} Macro-F1, passing the 0.8500 gate while maintaining an ultra-low {m2['fusion_fpr']*100:.2f}% false alarm rate on 105 legitimate messages.
-3. **Gold v2 ECE ({m2['ece']:.4f})**: **{gate_v2_ece.replace('*', '')}** ({'below' if m2['ece'] < 0.10 else 'above'} 0.1000 target).
-   - *Root Cause*: High-confidence predictions on vernacular code-mixed phrases exhibit mild over-confidence on out-of-distribution human slang. In strict adherence to scientific honesty, this gate remains marked FAILED rather than lowering the 0.1000 threshold.
+3. **Gold v2 ECE ({m2['ece']:.4f})**: **{gate_v2_ece.replace('*', '')}** ({'below' if m2['ece'] < 0.10 else 'not below'} the 0.1000 target).
+
+*Method*: Macro-F1 is averaged over the {len(classes)} classes that have test samples. The model has further classes with no samples in these sets; a prediction into one of them still counts as a miss for the true class.
 
 ---
 
@@ -411,7 +414,7 @@ def run_evaluation_suite():
 ### Dataset Provenance & Split Roles
 - **Gold Test Set v1 (Frozen Benchmark)**:
   - **{m1['total_samples']} samples**: Hand-crafted real-style messages ({m1['n_legit']} legitimate hard negatives, {m1['n_scam']} scam vectors across 14 categories).
-  - *Role*: Strictly frozen baseline benchmark. Never tuned on, never modified, and preserved for comparison across iterations.
+  - *Role*: Frozen baseline benchmark, not modified between runs. Copies of its messages are excluded from training, but it was visible during development, so treat it as a development benchmark.
 - **Gold Test Set v2 (Development Set — Used for Error Analysis)**:
   - **{m2['total_samples']} samples**: Realistic, unstructured human phrasings ({m2['n_scam']} scam attacks and **{m2['n_legit']} legitimate communications**).
   - *Role & Status Disclosure*: **Gold v2 is designated as a Development Set (used for error analysis), NOT an untouched held-out test set**. Because natural vocabulary enhancements in our training set were identified through linguistic failure analysis on Gold v2, the only strictly untouched held-out evaluation is the **Gold v3 Blind Evaluation Protocol** (`make evaluate-blind FILE=...`, documented in `docs/BLIND_EVALUATION.md` and `docs/GOLD_V3.md`).
@@ -441,7 +444,7 @@ In real-world fraud prevention, two distinct binary evaluations are critical for
 | **Full Risk Fusion** | Gold Test Set v2 (Dev Set) | **{m2['fusion_recall'] * 100:.2f}%** [{m2['fusion_recall_ci'][0]*100:.1f}%, {m2['fusion_recall_ci'][1]*100:.1f}%] | **{m2['fusion_fpr'] * 100:.2f}%** [{m2['fusion_fpr_ci'][0]*100:.1f}%, {m2['fusion_fpr_ci'][1]*100:.1f}%] | **{m2['fusion_precision'] * 100:.2f}%** [{m2['fusion_prec_ci'][0]*100:.1f}%, {m2['fusion_prec_ci'][1]*100:.1f}%] | **{m2['fusion_f1']:.4f}** [{m2['fusion_f1_ci'][0]:.4f}, {m2['fusion_f1_ci'][1]:.4f}] |
 
 *Error Analysis on NLP-only Gold v2 FPR*:
-On the expanded 105 legitimate samples of Gold v2, the standalone NLP model triggers only {m2['bin_fp']} false positives ({m2['bin_fpr']*100:.2f}% FPR, well within the target threshold of <= 5.0%). The few edge cases involved high-stress language in legitimate bank transaction disputes where phrasing mirrored urgent scam notifications. In the full production engine, the Risk Fusion layer cross-checks official headers, bank sender metadata, and absence of external action links, suppressing false alarms.
+On the expanded 105 legitimate samples of Gold v2, the standalone NLP model triggers {m2['bin_fp']} false positives ({m2['bin_fpr']*100:.2f}% FPR). The few edge cases involved high-stress language in legitimate bank transaction disputes where phrasing mirrored urgent scam notifications. In the full production engine, the Risk Fusion layer cross-checks official headers, bank sender metadata, and absence of external action links, suppressing false alarms.
 
 ---
 
@@ -451,10 +454,10 @@ Evaluated against the frozen 102-sample benchmark (`backend/app/data/digital_arr
 
 | Benchmark Metric | Total Measured Value | 95% Bootstrap CI | Quality Target | Gate Status |
 | :--- | :---: | :---: | :---: | :---: |
-| **Digital Arrest Scam Recall** | **{da_res['recall']*100:.2f}%** ({da_res['tp']}/{da_res['tp']+da_res['fn']}) | [{da_res['recall_ci'][0]*100:.2f}%, {da_res['recall_ci'][1]*100:.2f}%] | >= 95.0% | **PASSED** |
-| **Legitimate Call FPR** | **{da_res['fpr']*100:.2f}%** ({da_res['fp']}/{da_res['tn']+da_res['fp']}) | [{da_res['fpr_ci'][0]*100:.2f}%, {da_res['fpr_ci'][1]*100:.2f}%] | <= 3.0% | **PASSED** |
-| **Precision** | **{da_res['precision']*100:.2f}%** | — | >= 95.0% | **PASSED** |
-| **F1-Score** | **{da_res['f1']:.4f}** | — | >= 0.9500 | **PASSED** |
+| **Digital Arrest Scam Recall** | **{da_res['recall']*100:.2f}%** ({da_res['tp']}/{da_res['tp']+da_res['fn']}) | [{da_res['recall_ci'][0]*100:.2f}%, {da_res['recall_ci'][1]*100:.2f}%] | >= 95.0% | {gate_status(da_res['recall'], 0.95, '>=')} |
+| **Legitimate Call FPR** | **{da_res['fpr']*100:.2f}%** ({da_res['fp']}/{da_res['tn']+da_res['fp']}) | [{da_res['fpr_ci'][0]*100:.2f}%, {da_res['fpr_ci'][1]*100:.2f}%] | <= 3.0% | {gate_status(da_res['fpr'], 0.03, '<=')} |
+| **Precision** | **{da_res['precision']*100:.2f}%** | — | >= 95.0% | {gate_status(da_res['precision'], 0.95, '>=')} |
+| **F1-Score** | **{da_res['f1']:.4f}** | — | >= 0.9500 | {gate_status(da_res['f1'], 0.95, '>=')} |
 
 ### Per-Language Breakdown
 - **English**: Recall: **{da_res['by_lang']['en']['recall']*100:.1f}%** ({da_res['by_lang']['en']['n_scam']} samples) | FPR: **{da_res['by_lang']['en']['fpr']*100:.1f}%** ({da_res['by_lang']['en']['n_legit']} samples)
@@ -468,7 +471,7 @@ Evaluated against the frozen 102-sample benchmark (`backend/app/data/digital_arr
 | Architectural Guardrail | Implementation | Verification Status |
 | :--- | :--- | :---: |
 | **Consensus Gating** | Entity flagged only upon corroboration by $\ge 2$ distinct client hashes | **VERIFIED** (`test_community_reputation.py`) |
-| **Reporter Daily Caps** | Max 3 distinct entity reports per client hash per 24 hours | **VERIFIED** (`test_community_reputation.py`) |
+| **Reporter Daily Caps** | 1 report per entity per reporter per 24 hours | **VERIFIED** (`test_community_reputation.py`) |
 | **Immune Whitelist** | Authorized banking VPAs and telecom domains cryptographically protected | **VERIFIED** (`test_community_reputation.py`) |
 | **Capped Risk Fusion** | Community signal capped at +15 points; cannot trigger HIGH RISK alone (max 49) | **VERIFIED** (`test_community_reputation.py`) |
 | **Sender Privacy Parity** | Raw sender IDs salted and hashed with SHA-256 before storage | **VERIFIED** (`test_channels.py`) |
@@ -501,7 +504,7 @@ To eliminate circularity, the static URL scanner is benchmarked on two strictly 
 | Category | Precision | Recall | F1-Score | Support |
 | :--- | :---: | :---: | :---: | :---: |
 {metrics_table}
-| **Macro Average** | **{m1['nlp_report']['macro avg']['precision']:.4f}** | **{m1['nlp_report']['macro avg']['recall']:.4f}** | **{m1['nlp_report']['macro avg']['f1-score']:.4f}** | **{m1['total_samples']}** |
+| **Macro Average** | **{m1['macro_p']:.4f}** | **{m1['macro_r']:.4f}** | **{m1['macro_f1']:.4f}** | **{m1['total_samples']}** |
 | **Weighted Average** | **{m1['nlp_report']['weighted avg']['precision']:.4f}** | **{m1['nlp_report']['weighted avg']['recall']:.4f}** | **{m1['nlp_report']['weighted avg']['f1-score']:.4f}** | **{m1['total_samples']}** |
 
 ---
@@ -570,9 +573,9 @@ When model confidence falls within the ambiguous margin ($0.35 \le p \le 0.60$) 
                     "id": "macro_f1",
                     "name": "15-Class NLP Macro-F1",
                     "benchmark": ">= 0.8500",
-                    "goldV1": f"{m1['nlp_report']['macro avg']['f1-score']:.4f}",
-                    "goldV2": f"{m2['nlp_report']['macro avg']['f1-score']:.4f}",
-                    "status": "PASSED" if (m1['nlp_report']['macro avg']['f1-score'] >= 0.85 and m2['nlp_report']['macro avg']['f1-score'] >= 0.85) else "FAILED",
+                    "goldV1": f"{m1['macro_f1']:.4f}",
+                    "goldV2": f"{m2['macro_f1']:.4f}",
+                    "status": "PASSED" if (m1['macro_f1'] >= 0.85 and m2['macro_f1'] >= 0.85) else "FAILED",
                     "desc": "Attribution accuracy across all 15 fraud taxonomy classes"
                 },
                 {
@@ -589,18 +592,18 @@ When model confidence falls within the ambiguous margin ($0.35 \le p \le 0.60$) 
                     "name": "Static URL Phishing Recall",
                     "benchmark": ">= 80.0%",
                     "goldV1": f"{url_res['real_feed']['recall']*100:.2f}%",
-                    "goldV2": f"{url_res['synthetic']['recall']*100:.2f}%",
-                    "status": "PASSED" if (url_res['real_feed']['recall'] >= 0.80 and url_res['synthetic']['recall'] >= 0.80) else "FAILED",
-                    "desc": f"Real-feed OpenPhish ({url_res['real_feed']['recall']*100:.2f}%) & Synthetic adversarial holdout ({url_res['synthetic']['recall']*100:.2f}%)"
+                    "goldV2": f"{url_res['synthetic_adversarial']['recall']*100:.2f}%",
+                    "status": "PASSED" if (url_res['real_feed']['recall'] >= 0.80 and url_res['synthetic_adversarial']['recall'] >= 0.80) else "FAILED",
+                    "desc": f"Real-feed OpenPhish ({url_res['real_feed']['recall']*100:.2f}%) & Synthetic adversarial holdout ({url_res['synthetic_adversarial']['recall']*100:.2f}%)"
                 },
                 {
                     "id": "url_fpr",
                     "name": "Static URL Benign FPR",
                     "benchmark": "<= 3.0%",
                     "goldV1": f"{url_res['real_feed']['fpr']*100:.2f}%",
-                    "goldV2": f"{url_res['synthetic']['fpr']*100:.2f}%",
-                    "status": "PASSED" if (url_res['real_feed']['fpr'] <= 0.03 and url_res['synthetic']['fpr'] <= 0.03) else "FAILED",
-                    "desc": f"Real-feed Tranco-1000 ({url_res['real_feed']['fpr']*100:.2f}%) & Disjoint benign domains ({url_res['synthetic']['fpr']*100:.2f}%)"
+                    "goldV2": f"{url_res['synthetic_adversarial']['fpr']*100:.2f}%",
+                    "status": "PASSED" if (url_res['real_feed']['fpr'] <= 0.03 and url_res['synthetic_adversarial']['fpr'] <= 0.03) else "FAILED",
+                    "desc": f"Real-feed Tranco-1000 ({url_res['real_feed']['fpr']*100:.2f}%) & Disjoint benign domains ({url_res['synthetic_adversarial']['fpr']*100:.2f}%)"
                 }
             ],
             "latency_p50_ms": "~32 ms (p50)",
@@ -611,10 +614,14 @@ When model confidence falls within the ambiguous margin ($0.35 \le p \le 0.60$) 
                 "gold_v2": "Gold Test Set v2 (Development Set — Used for Error Analysis): 243 samples with natural human phrasing and typos."
             }
         }
+        passed = sum(1 for g in report_data["gates"] if g["status"] == "PASSED")
+        report_data["passed_checks"] = passed
+        report_data["total_checks"] = len(report_data["gates"])
+        report_data["badge_text"] = f"Passed {passed} of {len(report_data['gates'])} internal checks"
         with open(frontend_json_path, "w", encoding="utf-8") as f:
             json.dump(report_data, f, indent=2)
         print(f"Written frontend report data to {frontend_json_path}")
-    except Exception as e:
+    except OSError as e:
         print(f"Warning writing frontend json: {e}")
 
     return {

@@ -179,11 +179,13 @@ export default function AnalyzerPage() {
             </div>
 
             <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-ink leading-tight font-display">
-              Stop <span className="text-gold-highlight font-serif font-black">scams</span> before they strike.
+              {language === 'en' ? (
+                <>Stop <span className="text-gold-highlight font-serif font-black">scams</span> before they strike.</>
+              ) : t('hero.title')}
             </h1>
 
             <p className="text-sm sm:text-base text-ink-muted font-medium max-w-xl leading-relaxed">
-              AI-powered fraud detection to keep you and your family safe online.
+              {t('hero.subtitle')}
             </p>
 
             <div className="pt-2 flex flex-wrap items-center gap-4">

@@ -153,7 +153,7 @@ async def analyze_image(
         language_override=language
     )
 
-    masked_summary = f"[Image: {file.filename}] " + mask_sensitive_data(combined_text[:300])
+    masked_summary = f"[Image: {mask_sensitive_data(file.filename or '')}] " + mask_sensitive_data(combined_text[:300])
     report.masked_input = masked_summary
 
     if save_history:
@@ -230,7 +230,7 @@ def submit_feedback(req: UserFeedbackRequest, db: Session = Depends(get_db)):
         reported_verdict=req.reported_verdict,
         is_correct=req.is_correct,
         correct_category=req.correct_category,
-        feedback_notes=req.feedback_notes
+        feedback_notes=mask_sensitive_data(req.feedback_notes)
     )
     db.add(feedback_record)
     db.commit()

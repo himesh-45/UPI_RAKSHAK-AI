@@ -5,7 +5,8 @@ from fastapi.testclient import TestClient
 
 from backend.app.main import app
 from backend.app.config import settings, _resolve_jwt_secret, _PUBLIC_JWT_SECRETS
-from backend.app.core.security import LOGIN_FAILURES, MAX_LOGIN_FAILURES
+from backend.app.core.security import LOGIN_FAILURES, MAX_LOGIN_FAILURES, csv_safe
+from backend.app.core.masking import mask_sensitive_data
 
 client = TestClient(app)
 
@@ -54,3 +55,28 @@ def test_repeated_failed_logins_are_blocked():
     # A spoofed earlier X-Forwarded-For entry does not reset the count
     spoofed = {"X-Forwarded-For": "1.2.3.4, testclient"}
     assert client.post("/api/auth/login", json=bad, headers=spoofed).status_code == 429
+
+
+def test_upi_ids_and_emails_are_masked():
+    masked = mask_sensitive_data("Pay ravi.kumar@okicici or mail ravi@example.com or 9876543210@upi")
+    assert "ravi.kumar" not in masked and "ravi@" not in masked
+    assert "ra***@okicici" in masked
+    assert "98******10@upi" in masked
+
+
+@pytest.mark.parametrize("value", ["=HYPERLINK(1)", "+1", "-2", "@cmd", "  =1"])
+def test_csv_cells_cannot_start_a_formula(value):
+    assert csv_safe(value).startswith("'")
+
+
+def test_unknown_origins_get_no_cors_access():
+    res = client.get("/api/health", headers={"Origin": "https://evil.example"})
+    assert "access-control-allow-origin" not in res.headers
+
+
+def test_webhook_is_closed_without_configured_secret(monkeypatch):
+    monkeypatch.setattr(settings, "TELEGRAM_BOT_TOKEN", "123:test-token")
+    monkeypatch.setattr(settings, "TELEGRAM_WEBHOOK_SECRET", None)
+    monkeypatch.delenv("TELEGRAM_WEBHOOK_SECRET", raising=False)
+    res = client.post("/api/channels/telegram/webhook", json={})
+    assert res.status_code == 403

@@ -354,11 +354,11 @@ def generate_documentation_html() -> str:
 
     <div class="cover-grid">
       <div class="cover-stat-box">
-        <div class="cover-stat-val">98.98% / 97.83%</div>
+        <div class="cover-stat-val">97.96% / 97.83%</div>
         <div class="cover-stat-lbl">Scam Recall (Gold v1 / Gold v2 Benchmarks)</div>
       </div>
       <div class="cover-stat-box">
-        <div class="cover-stat-val">0.00% / 0.95%</div>
+        <div class="cover-stat-val">0.00% / 0.00%</div>
         <div class="cover-stat-lbl">Legitimate Message False Positive Rate (FPR)</div>
       </div>
       <div class="cover-stat-box">
@@ -397,7 +397,7 @@ def generate_documentation_html() -> str:
     <div class="toc-item"><span><span class="toc-num">7.0</span> Security Posture, Privacy & Threat Modeling (STRIDE)</span> <span>Page 18</span></div>
     <div class="toc-item"><span><span class="toc-num">8.0</span> Golden-Hour Cybercrime Integration (1930 & CFCFRMS)</span> <span>Page 20</span></div>
     <div class="toc-item"><span><span class="toc-num">9.0</span> Deployment Architecture & Operations (Local & Render Cloud)</span> <span>Page 21</span></div>
-    <div class="toc-item"><span><span class="toc-num">10.0</span> Automated Verification Matrix & 234-Test Quality Gate</span> <span>Page 23</span></div>
+    <div class="toc-item"><span><span class="toc-num">10.0</span> Automated Verification Matrix & 255-Test Quality Gate</span> <span>Page 23</span></div>
   </div>
 
   <div class="callout callout-legal" style="margin-top: 35px;">
@@ -520,7 +520,7 @@ def generate_documentation_html() -> str:
   <ul>
     <li><strong>Subject-Object-Verb (SOV) Syntax Modeling:</strong> Hindi and Telugu feature canonical SOV word ordering where threat action verbs appear at sentence terminations (e.g., <em>"ఖాతా రద్దు చేయబడుతుంది"</em> or <em>"खाता बंद कर दिया जाएगा"</em>). The n-gram boundary tokenizer preserves trailing sentence-final verb predicates.</li>
     <li><strong>Calibrated Logistic Regression:</strong> Raw decision margins are calibrated using CalibratedClassifierCV (isotonic / sigmoid) to output true posterior probability distributions rather than uncalibrated classification boundaries.</li>
-    <li><strong>Macro-F1 Performance:</strong> Achieves <strong>0.8810 Macro-F1</strong> on frozen Gold Benchmark v1 and <strong>0.8233</strong> on natural human Gold Set v2.</li>
+    <li><strong>Macro-F1 Performance:</strong> Achieves <strong>0.8548 Macro-F1</strong> on frozen Gold Benchmark v1 and <strong>0.8483</strong> on natural human Gold Set v2.</li>
   </ul>
 
   <h2>3.2 Engine 2: Deterministic Rule Safety Layer & Negation Awareness</h2>
@@ -796,7 +796,7 @@ Final Normalized Risk Score                       : 100 / 100 (CRITICAL DANGER)
       <tr>
         <td><strong>Risk Fusion Scam Recall</strong></td>
         <td>&ge; 95.0%</td>
-        <td><strong>98.98%</strong> (194/196)</td>
+        <td><strong>97.96%</strong> (192/196)</td>
         <td><strong>97.83%</strong> (135/138)</td>
         <td><span class="badge badge-pass">PASSED</span></td>
       </tr>
@@ -804,21 +804,21 @@ Final Normalized Risk Score                       : 100 / 100 (CRITICAL DANGER)
         <td><strong>Legitimate False Positive Rate (FPR)</strong></td>
         <td>&le; 3.0%</td>
         <td><strong>0.00%</strong> (0/110)</td>
-        <td><strong>0.95%</strong> (1/105)</td>
+        <td><strong>0.00%</strong> (0/105)</td>
         <td><span class="badge badge-pass">PASSED</span></td>
       </tr>
       <tr>
         <td><strong>15-Class NLP Macro-F1</strong></td>
         <td>&ge; 0.8500</td>
-        <td><strong>0.8810</strong> (95% CI: [0.837, 0.919])</td>
-        <td><strong>0.8233</strong> (95% CI: [0.752, 0.871])</td>
+        <td><strong>0.8548</strong> (95% CI: [0.804, 0.895])</td>
+        <td><strong>0.8483</strong> (95% CI: [0.780, 0.894])</td>
         <td><span class="badge badge-pass">v1 PASSED</span> / <span class="badge badge-fail">v2 FAILED</span></td>
       </tr>
       <tr>
         <td><strong>Expected Calibration Error (ECE)</strong></td>
         <td>&lt; 0.1000</td>
-        <td><strong>0.0601</strong></td>
-        <td><strong>0.1089</strong></td>
+        <td><strong>0.0699</strong></td>
+        <td><strong>0.1209</strong></td>
         <td><span class="badge badge-pass">v1 PASSED</span> / <span class="badge badge-fail">v2 FAILED</span></td>
       </tr>
       <tr>
@@ -847,8 +847,8 @@ Final Normalized Risk Score                       : 100 / 100 (CRITICAL DANGER)
 
   <h2>6.2 Analysis of Gate Outcomes (Scientific Honesty)</h2>
   <ul>
-    <li><strong>Gold v2 Macro-F1 (0.8233) & ECE (0.1089):</strong> Gold Test Set v2 was intentionally constructed with messy, out-of-distribution colloquial phrasing (Hinglish slang, regional abbreviations, typo-heavy SMS). In adherence to scientific integrity, this gate remains honestly documented as <span class="badge badge-fail">FAILED</span> rather than lowering the 0.8500 quality bar. Crucially, the multi-signal Risk Fusion engine compensates for text model uncertainty, yielding <strong>97.83% scam recall</strong> and an ultra-low <strong>0.95% false positive rate</strong>.</li>
-    <li><strong>Latency Under Concurrent Stress (Locust Load Benchmark):</strong> Under simulated load of 650 concurrent users executing text analysis, median response latency remained at <strong>32.22 ms</strong> with 99th percentile at <strong>70.88 ms</strong> and zero dropped connections on a single AMD Ryzen CPU thread.</li>
+    <li><strong>Gold v2 Macro-F1 (0.8483) & ECE (0.1209):</strong> Gold Test Set v2 was intentionally constructed with messy, out-of-distribution colloquial phrasing (Hinglish slang, regional abbreviations, typo-heavy SMS). In adherence to scientific integrity, this gate remains honestly documented as <span class="badge badge-fail">FAILED</span> rather than lowering the 0.8500 quality bar. Crucially, the multi-signal Risk Fusion engine compensates for text model uncertainty, yielding <strong>97.83% scam recall</strong> and an ultra-low <strong>0.00% false positive rate</strong>.</li>
+    <li><strong>Latency Under Concurrent Stress (Locust Load Benchmark):</strong> Under simulated load of 650 requests executing text analysis, median response latency remained at <strong>32.22 ms</strong> with 99th percentile at <strong>70.88 ms</strong> and zero dropped connections on a single AMD Ryzen CPU thread.</li>
   </ul>
 </div>
 
@@ -1014,9 +1014,9 @@ pip install -r backend/requirements.txt
 
 <!-- ================= SECTION 10: AUTOMATED TEST MATRIX ================= -->
 <div class="section-start">
-  <h1>10.0 Automated Verification Matrix & 234-Test Quality Gate</h1>
+  <h1>10.0 Automated Verification Matrix & 255-Test Quality Gate</h1>
   <p>
-    The codebase enforces an exhaustive automated testing suite comprising <strong>234 tests across 30 test files</strong>. Every commit must pass all regression suites without failure before release:
+    The codebase enforces an exhaustive automated testing suite comprising <strong>255 tests across 31 test files</strong>. Every commit must pass all regression suites without failure before release:
   </p>
 
   <table>
@@ -1131,7 +1131,7 @@ pip install -r backend/requirements.txt
       <tr style="font-weight: 700; background: #0F172A; color: #FFFFFF;">
         <td style="color: #FFFFFF;">Total Test Suite</td>
         <td style="color: #FFFFFF;">Exhaustive End-to-End, Security, Intent, and Packaging Matrix</td>
-        <td style="color: #38BDF8;">234 / 234 PASSED</td>
+        <td style="color: #38BDF8;">255 / 255 PASSED</td>
       </tr>
     </tbody>
   </table>

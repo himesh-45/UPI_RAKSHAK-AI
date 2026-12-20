@@ -28,6 +28,11 @@ def seed_database():
             admin.hashed_password = get_password_hash(settings.ADMIN_PASSWORD)
             db.commit()
 
+        # Records seeded by earlier versions were stored as live_user
+        for model in (AnalysisHistory, ThreatReport):
+            db.query(model).filter(model.is_simulated == True).update({"data_source": "demo_seed"})
+        db.commit()
+
         # Check existing simulated records
         existing_sim = db.query(AnalysisHistory).filter(AnalysisHistory.is_simulated == True).count()
         if existing_sim > 0:
@@ -97,6 +102,7 @@ def seed_database():
                 evidence_json=json.dumps(evidence_items),
                 actions_json=json.dumps(actions),
                 is_simulated=True,  # Clearly marked as simulated
+                data_source="demo_seed",
                 created_at=created_at
             )
             db.add(rec)
@@ -111,6 +117,7 @@ def seed_database():
                 reporter_comments="Received this fake threat on my smartphone. Reporting for community defense.",
                 reporter_contact_masked="98******10",
                 is_simulated=True,
+                data_source="demo_seed",
                 status=random.choice(["PENDING_REVIEW", "VERIFIED_SCAM", "VERIFIED_SCAM"]),
                 created_at=now - datetime.timedelta(days=random.randint(0, 5))
             )

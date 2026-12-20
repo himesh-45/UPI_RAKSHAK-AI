@@ -15,6 +15,7 @@ from ..core.auth import get_current_admin
 from ..models.db_models import User, AnalysisHistory, ThreatReport, CommunityReport, Feedback
 from ..models.schemas import AdminAlertsResponse
 from ..core.masking import mask_sensitive_data
+from ..core.security import csv_safe
 
 router = APIRouter(prefix="/admin", tags=["Admin Operations"])
 _START_TIME = time.time()
@@ -252,14 +253,14 @@ def export_1930_incidents(
     writer.writerow(["# LEGAL DISCLAIMER:", disclaimer])
     writer.writerow(["Case ID", "Scam Category", "Status", "Masked Content Snippet (Defanged)", "Reporter Notes", "Timestamp"])
     for t in threats:
-        writer.writerow([
+        writer.writerow([csv_safe(v) for v in [
             t.id,
             t.scam_category,
             t.status or "PENDING_REVIEW",
             defang_text((t.suspicious_content_masked or "")[:150]),
             (t.reporter_comments or "")[:150],
             t.created_at.strftime("%Y-%m-%d %H:%M:%S") if t.created_at else ""
-        ])
+        ]])
 
     csv_content = output.getvalue()
     export_headers = {

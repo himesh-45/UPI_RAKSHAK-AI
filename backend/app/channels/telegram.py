@@ -54,7 +54,9 @@ def _clean_token() -> Optional[str]:
 def _get_effective_webhook_secret() -> Optional[str]:
     raw = (settings.TELEGRAM_WEBHOOK_SECRET or os.getenv("TELEGRAM_WEBHOOK_SECRET") or "").strip()
     if not raw:
-        return None
+        token = _clean_token()
+        # Never leave the webhook open: derive a secret only the bot owner can compute
+        return hashlib.sha256(f"webhook:{token}".encode("utf-8")).hexdigest() if token else None
     if re.fullmatch(r"[A-Za-z0-9_-]{1,256}", raw):
         return raw
     # Telegram setWebhook restricts secret_token strictly to [A-Za-z0-9_-]
@@ -93,7 +95,7 @@ def get_telegram_client() -> Optional[httpx.AsyncClient]:
     token = _clean_token()
     if not token:
         return None
-    return httpx.AsyncClient(base_url=f"{TELEGRAM_API_BASE}{token}", timeout=15.0, verify=False)
+    return httpx.AsyncClient(base_url=f"{TELEGRAM_API_BASE}{token}", timeout=15.0, verify=settings.TELEGRAM_VERIFY_SSL)
 
 async def send_telegram_message(
     chat_id: Union[int, str],
@@ -110,7 +112,7 @@ async def send_telegram_message(
         logger.info(f"[Telegram Mock] To {chat_id}: {text[:80]}...")
         return True
     
-    async with httpx.AsyncClient(timeout=15.0, verify=False) as client:
+    async with httpx.AsyncClient(timeout=15.0, verify=settings.TELEGRAM_VERIFY_SSL) as client:
         url = f"{TELEGRAM_API_BASE}{token}/sendMessage"
         payload = {
             "chat_id": chat_id,
@@ -136,7 +138,7 @@ async def answer_callback_query(callback_query_id: str, text: Optional[str] = No
     token = _clean_token()
     if not token:
         return
-    async with httpx.AsyncClient(timeout=10.0, verify=False) as client:
+    async with httpx.AsyncClient(timeout=10.0, verify=settings.TELEGRAM_VERIFY_SSL) as client:
         url = f"{TELEGRAM_API_BASE}{token}/answerCallbackQuery"
         payload = {"callback_query_id": callback_query_id}
         if text:
@@ -150,7 +152,7 @@ async def download_telegram_file(file_id: str) -> Optional[bytes]:
     token = _clean_token()
     if not token:
         return None
-    async with httpx.AsyncClient(timeout=20.0, verify=False) as client:
+    async with httpx.AsyncClient(timeout=20.0, verify=settings.TELEGRAM_VERIFY_SSL) as client:
         # Step 1: get file path
         url = f"{TELEGRAM_API_BASE}{token}/getFile?file_id={file_id}"
         try:
@@ -366,7 +368,7 @@ async def run_polling_bot():
         return
 
     print("[Telegram Bot] Connecting to Telegram API...")
-    async with httpx.AsyncClient(timeout=35.0, verify=False) as client:
+    async with httpx.AsyncClient(timeout=35.0, verify=settings.TELEGRAM_VERIFY_SSL) as client:
         # Step 0: verify bot identity
         try:
             me_res = await client.get(f"{TELEGRAM_API_BASE}{token}/getMe")
@@ -454,7 +456,7 @@ async def register_telegram_webhook(base_url: Optional[str] = None) -> Dict[str,
     last_error = None
     commands_ok = False
 
-    async with httpx.AsyncClient(timeout=15.0, verify=False) as client:
+    async with httpx.AsyncClient(timeout=15.0, verify=settings.TELEGRAM_VERIFY_SSL) as client:
         try:
             me_res = await client.get(f"{TELEGRAM_API_BASE}{token}/getMe")
             if me_res.status_code == 200:

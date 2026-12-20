@@ -23,7 +23,21 @@ def mask_card_acc(match: re.Match) -> str:
         return "XXXX-XXXX-" + digits_only[-4:]
     return "[ACCOUNT_REDACTED]"
 
+# UPI IDs and email addresses. The lookbehind skips text that is already masked.
+USER_AT_DOMAIN_REGEX = re.compile(r'(?<![\w.+*\-])([\w.+\-]{2,})@([A-Za-z0-9.\-]{2,})', re.ASCII)
+
 def mask_sensitive_data(text: str) -> str:
+    """
+    Masks OTPs, account and card numbers, phone numbers, UPI IDs and
+    email addresses before anything is persisted.
+    """
+    if not text:
+        return text
+    return USER_AT_DOMAIN_REGEX.sub(
+        lambda m: f"{m.group(1)[:2]}***@{m.group(2)}", _mask_numbers(text)
+    )
+
+def _mask_numbers(text: str) -> str:
     """
     Sanitizes raw user input by masking phone numbers, bank accounts,
     credit/debit cards, OTPs, and private UPI IDs before persisting to DB.
@@ -61,7 +75,7 @@ def mask_blind_set_pii(text: str) -> str:
         return text
 
     # 1. Mask sensitive financial & contact tokens
-    masked = mask_sensitive_data(text)
+    masked = _mask_numbers(text)
 
     # 2. Mask personal names following salutations
     def replace_name(m):

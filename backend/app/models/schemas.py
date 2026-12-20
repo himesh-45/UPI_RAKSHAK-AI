@@ -101,11 +101,11 @@ class VpaAnalysisResponse(BaseModel):
 
 class UserFeedbackRequest(BaseModel):
     analysis_id: Optional[int] = None
-    input_text: Optional[str] = ""
-    reported_verdict: str
+    input_text: Optional[str] = Field("", max_length=10000)
+    reported_verdict: str = Field(max_length=40)
     is_correct: bool
-    correct_category: Optional[str] = None
-    feedback_notes: Optional[str] = ""
+    correct_category: Optional[str] = Field(None, max_length=100)
+    feedback_notes: Optional[str] = Field("", max_length=2000)
 
 class UserFeedbackResponse(BaseModel):
     id: int
@@ -132,10 +132,10 @@ class AssistantChatResponse(BaseModel):
 class ThreatReportCreate(BaseModel):
     analysis_id: Optional[int] = None
     input_type: str = "text"
-    suspicious_content: str
-    scam_category: str
-    comments: Optional[str] = ""
-    contact: Optional[str] = ""
+    suspicious_content: str = Field(min_length=1, max_length=10000)
+    scam_category: str = Field(max_length=100)
+    comments: Optional[str] = Field("", max_length=2000)
+    contact: Optional[str] = Field("", max_length=254)
 
 class ThreatReportResponse(BaseModel):
     id: int

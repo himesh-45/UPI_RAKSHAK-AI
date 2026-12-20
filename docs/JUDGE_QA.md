@@ -56,11 +56,11 @@
   - **Natural Gold Set v2 (Development Set, 243 samples)**: Natural, messy, human phrasings with typos, WhatsApp forwards, and real-world noise (138 scam attacks and 105 legitimate communications). Designated as development set for error analysis.
   - *Strict Held-Out Protocol*: The only untouched held-out claim is the **Gold v3 Blind Evaluation Protocol** (`make evaluate-blind FILE=...`).
 - **Empirical Measured Results (Fully Programmatic)**:
-  - Gold v1 Scam Recall: **98.98%** (194/196 scams flagged).
+  - Gold v1 Scam Recall: **97.96%** (192/196 scams flagged).
   - Gold v2 Scam Recall: **97.83%** (135/138 scams flagged).
-  - Legitimate False Positive Rate (FPR): **0.00%** on Gold v1 (0/110) and **0.95%** on Gold v2 (1/105).
-  - 15-Class NLP Macro-F1: **0.8810** (Gold v1) and **0.8233** (Gold v2).
-  - Expected Calibration Error (ECE): **0.0601** (Gold v1, PASSED) and **0.1089** (Gold v2, honestly reported FAILED).
+  - Legitimate False Positive Rate (FPR): **0.00%** on Gold v1 (0/110) and **0.00%** on Gold v2 (0/105).
+  - 15-Class NLP Macro-F1: **0.8548** (Gold v1) and **0.8483** (Gold v2).
+  - Expected Calibration Error (ECE): **0.0699** (Gold v1, PASSED) and **0.1209** (Gold v2, honestly reported FAILED).
 
 ### Q6: Where did you get the training data?
 **Defense**:

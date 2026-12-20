@@ -11,7 +11,7 @@ from ..core.security import sanitize_text, rate_limiter
 
 router = APIRouter(prefix="/report", tags=["Threat Reporting"])
 
-@router.get("/generate-qr")
+@router.get("/generate-qr", dependencies=[Depends(rate_limiter)])
 def generate_qr(text: str):
     """
     Generates an offline PNG QR code for live mobile demo scanning.

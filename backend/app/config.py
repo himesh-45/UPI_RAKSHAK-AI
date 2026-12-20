@@ -106,6 +106,12 @@ class Settings(BaseSettings):
     ADMIN_EMAIL: str = os.getenv("ADMIN_EMAIL", "admin@upirakshak.ai")
     ADMIN_PASSWORD: str = _resolve_admin_password()
     
+    # Cross-origin callers (comma separated)
+    ALLOWED_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173"
+
+    # Set to false only on a dev machine whose antivirus or proxy intercepts TLS
+    TELEGRAM_VERIFY_SSL: bool = True
+
     # Risk Fusion Thresholds (Configurable)
     SAFE_MAX_SCORE: int = int(os.getenv("SAFE_MAX_SCORE", "34"))
     SUSPICIOUS_MAX_SCORE: int = int(os.getenv("SUSPICIOUS_MAX_SCORE", "69"))
