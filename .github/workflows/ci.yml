@@ -2,7 +2,7 @@ name: UPI Rakshak CI Pipeline
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, 'docker-**' ]
   pull_request:
     branches: [ main, master ]
 
@@ -79,3 +79,39 @@ jobs:
       - name: Verify Frontend Production Build
         working-directory: ./frontend
         run: npm run build
+
+  docker-image:
+    name: Docker Image Build & OCR Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build -t upi-rakshak .
+
+      - name: Start within the Render free-plan memory limit
+        run: |
+          docker run -d --name app --memory=512m --memory-swap=512m -p 8000:8000 upi-rakshak
+          curl -s --retry 30 --retry-all-errors --retry-delay 2 http://127.0.0.1:8000/api/health | tee health.json
+          grep -q '"ocr_engine":"tesseract"' health.json
+          grep -q '"nlp_loaded":true' health.json
+
+      - name: Read text from an image
+        run: |
+          docker exec app tesseract --list-langs | grep -x -e hin -e tel | wc -l | grep -qx 2
+          docker exec -i app python - <<'EOF'
+          import io
+          from PIL import Image, ImageDraw, ImageFont
+          from backend.app.detectors.ocr_pipeline import ocr_pipeline
+          image = Image.new("RGB", (900, 200), "white")
+          ImageDraw.Draw(image).text((20, 60), "Share your OTP now", fill="black", font=ImageFont.load_default(size=48))
+          buffer = io.BytesIO()
+          image.save(buffer, "PNG")
+          result = ocr_pipeline.process_image(buffer.getvalue())
+          assert "OTP" in result["combined_text"].upper(), result
+          EOF
+
+      - name: Show container logs on failure
+        if: failure()
+        run: docker logs app

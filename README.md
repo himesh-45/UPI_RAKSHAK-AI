@@ -227,9 +227,8 @@ docker compose up --build
 <summary><b>Deploy on Render (single web service)</b></summary>
 
 1. Connect your GitHub repository to [Render](https://render.com).
-2. **Build command:** `bash build.sh` (builds the React app and installs Python dependencies)
-3. **Start command:** `uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT`
-4. **Environment variables:** `PYTHON_VERSION=3.11.9`, `NODE_VERSION=20.18.0`, and `ADMIN_PASSWORD` (set your own; never commit it).
+2. Choose the **Docker** runtime. Render builds the root `Dockerfile`, which includes Tesseract (English, Hindi, Telugu) for reading screenshots. No build or start command is needed.
+3. **Environment variables:** `ADMIN_PASSWORD` (set your own; never commit it), `JWT_SECRET`, and `TELEGRAM_BOT_TOKEN` for the bot.
 
 Details: [`docs/DEPLOY.md`](docs/DEPLOY.md).
 </details>

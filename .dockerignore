@@ -1,0 +1,16 @@
+.git
+.venv
+**/node_modules
+**/__pycache__
+**/.pytest_cache
+.env
+.env.*
+!.env.example
+**/.admin_secret
+**/.jwt_secret
+**/*.db
+**/*.sqlite*
+**/*.log
+*.zip
+data
+notebooks

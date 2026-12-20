@@ -60,9 +60,7 @@ Deploying UPI Rakshak AI on Render (render.com) provides an instant, public HTTP
 2. Connect your GitHub repository.
 3. Configure settings:
    - **Name**: `upi-rakshak-ai`
-   - **Environment**: `Python 3` (or `Docker` using root `Dockerfile`)
-   - **Build Command**: `./build.sh` (or `pip install -r backend/requirements.txt && cd frontend && npm install && npm run build && cd ..`)
-   - **Start Command**: `uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT`
+   - **Runtime**: Docker (uses the root `Dockerfile`, which installs Tesseract for screenshot reading; no build or start command)
 4. Add Environment Variables:
    - `DATABASE_URL`: `sqlite:///./backend/data/upi_rakshak.db`
    - `JWT_SECRET`: `<generated_random_secret>`
