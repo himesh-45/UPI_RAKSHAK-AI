@@ -22,7 +22,7 @@ export default function ActionBox({
   return (
     <div className="space-y-4">
       {/* 1930 Emergency Helpline Banner */}
-      <div className="p-4 rounded-2xl bg-gradient-to-r from-[#0F1D3A] via-[#0B1530] to-navy-deep text-ink shadow-md border border-border border-t-2 border-t-gold-400 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div className="p-4 rounded-xl bg-navy-deep text-ink border border-border flex flex-col gap-3">
         <div className="flex items-center gap-3">
           <div className="p-2.5 rounded-xl bg-gold-400/10 border border-gold-400/30 text-gold-300">
             <PhoneCall className="w-5 h-5 animate-pulse" />
@@ -31,7 +31,7 @@ export default function ActionBox({
             <div className="text-xs uppercase tracking-wider text-gold-300 font-bold">
               National Cyber Crime Reporting Helpline
             </div>
-            <div className="text-xl font-extrabold tracking-tight flex items-center gap-2">
+            <div className="text-xl font-extrabold tracking-tight flex flex-wrap items-baseline gap-x-2">
               <span className="text-ink">Dial 1930</span>
               <span className="text-xs font-normal text-ink-muted">| 24x7 Toll-Free</span>
             </div>

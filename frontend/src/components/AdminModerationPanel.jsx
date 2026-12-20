@@ -300,7 +300,7 @@ export default function AdminModerationPanel({ token }) {
                     <button
                       onClick={() => handleResolveDispute(d.id, 'APPROVE')}
                       disabled={actionLoading}
-                      className="px-2.5 py-1 rounded-lg bg-[#0E8F89] hover:bg-teal text-white text-xs font-bold transition flex items-center gap-1 shadow-xs"
+                      className="px-2.5 py-1 rounded-lg bg-[#0b7a55] hover:bg-teal text-white text-xs font-bold transition flex items-center gap-1 shadow-xs"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       <span>Approve (Clear Entity)</span>

@@ -49,13 +49,10 @@ export default function Navbar({
             onKeyDown={(e) => e.key === 'Enter' && handleSelectTab('analyzer')}
             aria-label="UPI Rakshak AI Home"
           >
-            <div className="relative p-2 rounded-2xl bg-gradient-to-b from-navy-surface to-navy border-2 border-gold-500 shadow-[0_0_20px_rgba(var(--teal-400-rgb),0.35)] group-hover:scale-105 transition transform">
-              <svg className="w-5 h-5 text-teal drop-shadow-[0_0_8px_rgba(var(--teal-400-rgb),0.7)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" fill="rgba(var(--teal-500-rgb),0.18)" />
-                <path d="m9 12 2 2 4-4" stroke="currentColor" className="text-gold-500" strokeWidth="2.5" />
-              </svg>
+            <div className="w-9 h-9 rounded-lg grid place-items-center bg-gold-500 text-navy-deep">
+              <Shield className="w-5 h-5" />
             </div>
-            <div className="flex items-center gap-1.5 whitespace-nowrap">
+            <div className="flex items-center gap-1.5 whitespace-nowrap max-[379px]:hidden">
               <span className="font-extrabold text-base tracking-tight text-ink group-hover:text-gold-400 transition">
                 UPI Rakshak
               </span>
@@ -66,7 +63,7 @@ export default function Navbar({
           </div>
 
           {/* Navigation Tabs - Primary 4 items only + More Dropdown */}
-          <nav className="hidden md:flex items-center gap-1 bg-navy/80 p-1 rounded-2xl border border-border">
+          <nav className="hidden lg:flex items-center gap-1 bg-navy/80 p-1 rounded-2xl border border-border">
             <button
               onClick={() => handleSelectTab('analyzer')}
               className={`px-3.5 py-1.5 text-xs font-bold transition flex items-center gap-1.5 rounded-xl ${
@@ -249,7 +246,7 @@ export default function Navbar({
             {token && <AdminAlarmBell token={token} onNavigateToDashboard={() => handleSelectTab('admin')} />}
 
             {/* Language Switcher */}
-            <div className="flex items-center bg-navy p-0.5 rounded-xl border border-border text-[11px] font-bold">
+            <div className="hidden sm:flex items-center bg-navy p-0.5 rounded-xl border border-border text-[11px] font-bold">
               <button
                 onClick={() => setLanguage('en')}
                 className={`px-2 py-1 rounded-lg transition ${
@@ -285,6 +282,15 @@ export default function Navbar({
               </button>
             </div>
 
+            <button
+              type="button"
+              onClick={() => setLanguage(language === 'en' ? 'hi' : language === 'hi' ? 'te' : 'en')}
+              className="sm:hidden min-w-[40px] h-9 px-2 rounded-xl bg-navy border border-border text-xs font-bold text-teal"
+              aria-label="Change language"
+            >
+              {language === 'en' ? 'EN' : language === 'hi' ? 'हिं' : 'తె'}
+            </button>
+
             {/* Theme Toggle Button */}
             {toggleTheme && (
               <button
@@ -306,7 +312,7 @@ export default function Navbar({
       </header>
 
       {/* Mobile Bottom Tab Bar with minimum 44x44px touch targets */}
-      <nav aria-label="Mobile Navigation" className="fixed bottom-0 left-0 right-0 z-40 bg-navy-surface/95 backdrop-blur-xl border-t border-border flex md:hidden items-center justify-around py-1 px-1 shadow-2xl">
+      <nav aria-label="Mobile Navigation" className="fixed bottom-0 left-0 right-0 z-40 bg-navy-surface/95 backdrop-blur-xl border-t border-border flex lg:hidden items-center justify-around py-1 px-1 shadow-2xl">
         <button
           onClick={() => handleSelectTab('analyzer')}
           className={`min-h-[44px] min-w-[44px] flex-1 flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold transition rounded-xl ${
@@ -360,8 +366,8 @@ export default function Navbar({
 
       {/* Mobile "More" Drawer Backdrop & Menu */}
       {moreOpen && (
-        <div className="md:hidden fixed inset-0 z-50 bg-navy-deep/80 backdrop-blur-sm flex flex-col justify-end" onClick={() => setMoreOpen(false)}>
-          <div className="bg-navy-surface border-t border-border rounded-t-3xl p-5 space-y-2 mb-14 animate-fade-in shadow-2xl" onClick={(e) => e.stopPropagation()}>
+        <div className="lg:hidden fixed inset-0 z-50 bg-navy-deep/80 backdrop-blur-sm flex flex-col justify-end" onClick={() => setMoreOpen(false)}>
+          <div className="bg-navy-surface border-t border-border rounded-t-3xl p-5 space-y-2 mb-20 animate-fade-in shadow-2xl" onClick={(e) => e.stopPropagation()}>
             <div className="w-12 h-1 bg-border rounded-full mx-auto mb-3" />
             <div className="text-xs font-bold uppercase tracking-wider text-ink-muted px-2 pb-1">Navigation & Tools</div>
 

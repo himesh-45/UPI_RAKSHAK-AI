@@ -208,7 +208,7 @@ export default function AdminAlarmBell({ token, onNavigateToDashboard }) {
         <Bell className={`w-4 h-4 ${isRinging ? 'animate-wiggle text-verdict-danger' : ''}`} />
 
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-verdict-danger text-white text-[10px] font-black flex items-center justify-center shadow-[0_0_10px_rgba(244,63,94,0.85)] ring-2 ring-[#050A18] animate-pulse">
+          <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-verdict-danger text-white text-[10px] font-black flex items-center justify-center shadow-[0_0_10px_rgba(244,63,94,0.85)] ring-2 ring-[#070b10] animate-pulse">
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
         )}
@@ -216,7 +216,7 @@ export default function AdminAlarmBell({ token, onNavigateToDashboard }) {
 
       {/* Interactive Cyber Alarm & Notification Dropdown */}
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-96 max-w-[90vw] bg-navy-surface/98 backdrop-blur-xl border border-border rounded-2xl shadow-[0_12px_40px_rgba(5,10,24,0.9)] z-50 overflow-hidden border-t-2 border-t-gold-400 animate-in fade-in zoom-in-95 duration-150">
+        <div className="absolute right-0 mt-2 w-96 max-w-[90vw] bg-navy-surface/98 backdrop-blur-xl border border-border rounded-2xl shadow-[0_12px_40px_rgba(3,7,10,0.9)] z-50 overflow-hidden border-t-2 border-t-gold-400 animate-in fade-in zoom-in-95 duration-150">
           {/* Header */}
           <div className="p-3.5 border-b border-border bg-navy flex items-center justify-between">
             <div className="flex items-center gap-2">

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import Backdrop from './components/Backdrop';
 import Navbar from './components/Navbar';
 import AnalyzerPage from './pages/AnalyzerPage';
 import AssistantPage from './pages/AssistantPage';
@@ -31,9 +32,9 @@ function AppContent() {
     if (typeof window !== 'undefined') {
       const stored = localStorage.getItem('theme');
       if (stored) return stored;
-      return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'dark';
+      return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
     }
-    return 'dark';
+    return 'light';
   });
 
   const toggleTheme = () => {
@@ -47,13 +48,13 @@ function AppContent() {
       root.classList.remove('light');
       localStorage.setItem('theme', 'dark');
       const meta = document.querySelector('meta[name="theme-color"]');
-      if (meta) meta.setAttribute('content', '#050A18');
+      if (meta) meta.setAttribute('content', '#070b10');
     } else {
       root.classList.remove('dark');
       root.classList.add('light');
       localStorage.setItem('theme', 'light');
       const meta = document.querySelector('meta[name="theme-color"]');
-      if (meta) meta.setAttribute('content', '#FAF7F0');
+      if (meta) meta.setAttribute('content', '#f6f5f1');
     }
   }, [theme]);
 
@@ -69,6 +70,7 @@ function AppContent() {
 
   return (
     <div className="min-h-screen flex flex-col bg-navy-deep text-ink transition-colors duration-200 overflow-x-hidden">
+      <Backdrop showBubbles={activeTab === 'analyzer'} />
       <Navbar
         activeTab={activeTab}
         setActiveTab={setActiveTab}
@@ -80,7 +82,7 @@ function AppContent() {
         onOpenLlmModal={() => setLlmModalOpen(true)}
       />
 
-      <main className="flex-1 pb-20 md:pb-0">
+      <main className="flex-1 pb-24 lg:pb-0">
         {activeTab === 'analyzer' && <AnalyzerPage />}
         {activeTab === 'assistant' && <AssistantPage />}
         {activeTab === 'dashboard' && (

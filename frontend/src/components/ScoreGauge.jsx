@@ -69,7 +69,7 @@ export default function ScoreGauge({ score = null, verdict = null, isUncertain =
   }
 
   return (
-    <div className="flex flex-col items-center justify-center p-5 bg-navy-surface rounded-3xl border border-border shadow-[0_4px_20px_rgba(5,10,24,0.15)] shrink-0 transition-colors">
+    <div className="flex flex-col items-center justify-center p-5 bg-navy-surface rounded-3xl border border-border shadow-[0_4px_20px_rgba(3,7,10,0.15)] shrink-0 transition-colors">
       <div className="relative w-44 h-28 flex items-center justify-center">
         <svg className="w-full h-full overflow-visible" viewBox="0 0 160 100">
           <defs>

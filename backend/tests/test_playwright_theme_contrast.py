@@ -46,7 +46,7 @@ def test_theme_wcag_contrast_and_elements():
     try:
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True)
-            context = browser.new_context(viewport={"width": 1440, "height": 900})
+            context = browser.new_context(color_scheme="dark", viewport={"width": 1440, "height": 900})
             page = context.new_page()
 
             page.goto(f"http://127.0.0.1:{port}/", wait_until="networkidle", timeout=15000)

@@ -92,7 +92,7 @@ export default function JudgeModeModal({ isOpen, onClose, onSelectScenario }) {
       <div className="bg-navy-surface rounded-3xl border border-border border-t-2 border-t-gold-500 shadow-2xl max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden text-ink">
         
         {/* Header */}
-        <div className="p-6 border-b border-border flex items-center justify-between bg-gradient-to-r from-[#D9A441]/10 via-[#35D0C8]/10 to-transparent">
+        <div className="p-6 border-b border-border flex items-center justify-between bg-gradient-to-r from-[#ff9933]/10 via-[#3ee6a8]/10 to-transparent">
           <div className="flex items-center gap-3">
             <div className="p-2.5 rounded-2xl bg-navy text-gold-400 border border-gold-500/30">
               <Award className="w-6 h-6" />

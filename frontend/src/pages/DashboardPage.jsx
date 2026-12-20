@@ -63,7 +63,7 @@ export default function DashboardPage({ token, onOpenLogin }) {
     };
   }, [scope]);
 
-  const COLORS = ['#D9A441', '#35D0C8', '#F5C96A', '#34D399', '#1FB5AD', '#FB923C', '#F43F5E'];
+  const COLORS = ['#ff9933', '#3ee6a8', '#ffb454', '#34D399', '#22c98d', '#FB923C', '#F43F5E'];
 
   // Prepare chart data
   const categoryChartData = stats?.category_distribution
@@ -298,7 +298,7 @@ export default function DashboardPage({ token, onOpenLogin }) {
                 <Tooltip
                   contentStyle={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)', borderRadius: '12px', fontSize: '12px', color: '#F5F1E6' }}
                 />
-                <Bar dataKey="count" fill="#D9A441" radius={[0, 8, 8, 0]} />
+                <Bar dataKey="count" fill="#ff9933" radius={[0, 8, 8, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -369,7 +369,7 @@ export default function DashboardPage({ token, onOpenLogin }) {
                 <Tooltip
                   contentStyle={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)', borderRadius: '12px', fontSize: '12px', color: '#F5F1E6' }}
                 />
-                <Bar dataKey="count" fill="#35D0C8" radius={[8, 8, 0, 0]} />
+                <Bar dataKey="count" fill="#3ee6a8" radius={[8, 8, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>

@@ -22,27 +22,27 @@ export default function GuardianAvatar({
   // State-specific styling & colors (Midnight Navy + Gold + Teal Shield theme)
   const stateConfig = {
     idle: {
-      primary: '#35D0C8',
-      secondary: '#1FB5AD',
-      glow: 'rgba(53, 208, 200, 0.4)',
-      ringColor: '#1FB5AD',
-      badgeColor: '#35D0C8',
+      primary: '#3ee6a8',
+      secondary: '#22c98d',
+      glow: 'rgba(62,230,168, 0.4)',
+      ringColor: '#22c98d',
+      badgeColor: '#3ee6a8',
       badgeText: 'ONLINE'
     },
     listening: {
-      primary: '#F5C96A',
-      secondary: '#D9A441',
-      glow: 'rgba(245, 201, 106, 0.45)',
-      ringColor: '#D9A441',
-      badgeColor: '#F5C96A',
+      primary: '#ffb454',
+      secondary: '#ff9933',
+      glow: 'rgba(255,180,84, 0.45)',
+      ringColor: '#ff9933',
+      badgeColor: '#ffb454',
       badgeText: 'LISTENING'
     },
     scanning: {
-      primary: '#35D0C8',
-      secondary: '#D9A441',
-      glow: 'rgba(53, 208, 200, 0.55)',
-      ringColor: '#35D0C8',
-      badgeColor: '#35D0C8',
+      primary: '#3ee6a8',
+      secondary: '#ff9933',
+      glow: 'rgba(62,230,168, 0.55)',
+      ringColor: '#3ee6a8',
+      badgeColor: '#3ee6a8',
       badgeText: 'SCANNING'
     },
     safe: {
@@ -96,9 +96,9 @@ export default function GuardianAvatar({
           {/* Definitions for Gradients and Filters */}
           <defs>
             <linearGradient id={`shieldGrad-${state}`} x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#0B1530" />
-              <stop offset="50%" stopColor="#070E22" />
-              <stop offset="100%" stopColor="#050A18" />
+              <stop offset="0%" stopColor="#0f1a22" />
+              <stop offset="50%" stopColor="#0a1016" />
+              <stop offset="100%" stopColor="#070b10" />
             </linearGradient>
 
             <linearGradient id={`accentGrad-${state}`} x1="0%" y1="0%" x2="100%" y2="100%">
@@ -109,8 +109,8 @@ export default function GuardianAvatar({
             {/* Rotating scanner beam */}
             {state === 'scanning' && (
               <linearGradient id="scanBeam" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="rgba(53, 208, 200, 0)" />
-                <stop offset="100%" stopColor="rgba(53, 208, 200, 0.45)" />
+                <stop offset="0%" stopColor="rgba(62,230,168, 0)" />
+                <stop offset="100%" stopColor="rgba(62,230,168, 0.45)" />
               </linearGradient>
             )}
           </defs>
@@ -155,7 +155,7 @@ export default function GuardianAvatar({
           {/* Center Dynamic Shield Emblem */}
           <path
             d="M50 22 C64 22 72 26 72 40 C72 62 50 78 50 78 C50 78 28 62 28 40 C28 26 36 22 50 22 Z"
-            fill="rgba(53, 208, 200, 0.08)"
+            fill="rgba(62,230,168, 0.08)"
             stroke={config.primary}
             strokeWidth={size >= 48 ? '2' : '1.5'}
             className="transition-all duration-300"

@@ -180,7 +180,7 @@ export default function LearnCarouselModal({ isOpen, onClose, language = 'en' })
                 key={i}
                 onClick={() => setCurrentIndex(i)}
                 className={`w-2 h-2 rounded-full cursor-pointer transition-all ${
-                  i === currentIndex ? 'w-5 bg-gold-500' : 'bg-[#1E3A5F] hover:bg-[#A9B4CC]'
+                  i === currentIndex ? 'w-5 bg-gold-500' : 'bg-[#243442] hover:bg-[#A9B4CC]'
                 }`}
               />
             ))}
