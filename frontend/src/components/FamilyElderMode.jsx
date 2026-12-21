@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Volume2, VolumeX, Eye, PhoneCall, ShieldCheck, HelpCircle, CheckCircle2 } from 'lucide-react';
+import { speak, stopSpeaking, speechSupported as canSpeakHere } from '../utils/speech';
 
 export default function FamilyElderMode({
   isElderMode,
@@ -9,54 +10,25 @@ export default function FamilyElderMode({
   onEmergency = null,
   onHelp = null,
   activeVerdict = null,
-  activeAdvice = null
+  activeAdvice = null,
+  hideListen = false
 }) {
   const [isPlaying, setIsPlaying] = useState(false);
-  const [speechSupported, setSpeechSupported] = useState(false);
-
-  useEffect(() => {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      setSpeechSupported(true);
-    }
-  }, []);
+  const [speechProblem, setSpeechProblem] = useState(false);
+  const speechSupported = canSpeakHere();
 
   const speakText = (textToRead) => {
     if (!speechSupported || !textToRead) return;
-
-    if (isPlaying) {
-      window.speechSynthesis.cancel();
-      setIsPlaying(false);
-      return;
-    }
-
-    window.speechSynthesis.cancel();
-
-    const utterance = new SpeechSynthesisUtterance(textToRead);
-    utterance.rate = 0.85; // Extra slow and distinct for elderly citizens
-    utterance.pitch = 1.0;
-
-    if (language === 'hi') {
-      utterance.lang = 'hi-IN';
-    } else if (language === 'te') {
-      utterance.lang = 'te-IN';
-    } else {
-      utterance.lang = 'en-IN';
-    }
-
-    const voices = window.speechSynthesis.getVoices();
-    const matching = voices.find((v) => v.lang === utterance.lang || v.lang.startsWith(utterance.lang.slice(0, 2)));
-    if (matching) {
-      utterance.voice = matching;
-    }
-
-    utterance.onend = () => setIsPlaying(false);
-    utterance.onerror = () => setIsPlaying(false);
-
-    window.speechSynthesis.speak(utterance);
+    if (isPlaying) { stopSpeaking(); setIsPlaying(false); return; }
+    setSpeechProblem(false);
     setIsPlaying(true);
+    speak(textToRead, language, {
+      onEnd: () => setIsPlaying(false),
+      onError: () => { setIsPlaying(false); setSpeechProblem(true); },
+    });
   };
 
-  // Auto read-aloud when a new verdict is generated in Elder Mode
+  // Elder Mode reads each new result aloud by itself.
   useEffect(() => {
     if (isElderMode && activeVerdict) {
       const readout = language === 'hi'
@@ -64,17 +36,16 @@ export default function FamilyElderMode({
         : (language === 'te'
           ? `హెచ్చరిక: విశ్లేషణ ఫలితం ${activeVerdict}. ${activeAdvice || 'పిన్ ఎంటర్ చేయవద్దు.'}`
           : `Warning: Verdict is ${activeVerdict}. ${activeAdvice || 'Never enter your UPI PIN.'}`);
-      speakText(readout);
+      setIsPlaying(true);
+      speak(readout, language, {
+        onEnd: () => setIsPlaying(false),
+        onError: () => { setIsPlaying(false); setSpeechProblem(true); },
+      });
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeVerdict, isElderMode]);
 
-  useEffect(() => {
-    return () => {
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-      }
-    };
-  }, []);
+  useEffect(() => () => stopSpeaking(), []);
 
   const labels = {
     en: {
@@ -84,7 +55,8 @@ export default function FamilyElderMode({
       btn3: "Is This Safe?",
       listen: "Read Aloud",
       stop: "Stop Voice",
-      sub: "Simplified high-contrast view for elders"
+      sub: "Simplified high-contrast view for elders",
+      speechProblem: "Could not play the voice. Check the media volume and that this phone has a voice for this language."
     },
     hi: {
       toggle: "बुज़ुर्ग मोड",
@@ -93,7 +65,8 @@ export default function FamilyElderMode({
       btn3: "क्या यह सुरक्षित है?",
       listen: "आवाज़ में सुनें",
       stop: "आवाज़ रोकें",
-      sub: "बुजुर्गों के लिए सरल और बड़ा डिस्प्ले"
+      sub: "बुजुर्गों के लिए सरल और बड़ा डिस्प्ले",
+      speechProblem: "आवाज़ नहीं चल सकी। मीडिया वॉल्यूम देखें और जांचें कि फ़ोन में इस भाषा की आवाज़ है।"
     },
     te: {
       toggle: "పెద్దల మోడ్",
@@ -102,7 +75,8 @@ export default function FamilyElderMode({
       btn3: "ఇది సురక్షితమేనా?",
       listen: "వాయిస్ వినండి",
       stop: "ఆపండి",
-      sub: "పెద్దవారి కోసం సరళమైన డిస్ప్లే"
+      sub: "పెద్దవారి కోసం సరళమైన డిస్ప్లే",
+      speechProblem: "వాయిస్ ప్లే కాలేదు. మీడియా వాల్యూమ్ చూడండి, ఈ భాషకు ఫోన్‌లో వాయిస్ ఉందో సరిచూడండి."
     }
   };
 
@@ -127,7 +101,7 @@ export default function FamilyElderMode({
           <span className="text-[11px] text-ink-muted hidden sm:inline">{l.sub}</span>
         </div>
 
-        {speechSupported && (
+        {speechSupported && !hideListen && (
           <button
             onClick={() => speakText(activeAdvice || (language === 'hi' ? "नमस्ते। मैं रक्षक हूँ। मदद के लिए 1930 डायल करें।" : "Hello. I am Rakshak. Dial 1930 for cyber fraud help."))}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition-all min-h-[44px] ${
@@ -141,6 +115,10 @@ export default function FamilyElderMode({
           </button>
         )}
       </div>
+
+      {speechProblem && (
+        <p role="status" className="mt-2 text-xs text-ink-muted">{l.speechProblem}</p>
+      )}
 
       {/* Simplified 3-Button Elder Home Grid (Active when Elder Mode is ON) */}
       {isElderMode && (

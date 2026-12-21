@@ -460,6 +460,11 @@ export default function AnalyzerPage() {
                 language={report.language || language}
                 isElderMode={isElderMode}
                 setIsElderMode={setIsElderMode}
+                activeVerdict={report.verdict}
+                activeAdvice={report.recommended_actions?.[0] || report.plain_language_explanation}
+                hideListen
+                onCheckMessage={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                onHelp={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
               />
             </div>
             <p className="text-ink-muted leading-relaxed text-sm">{report.plain_language_explanation}</p>

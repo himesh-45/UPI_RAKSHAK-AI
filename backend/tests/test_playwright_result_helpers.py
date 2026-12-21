@@ -34,7 +34,8 @@ def site():
 
 SPEECH_RECORDER = """
 window.__spoken = [];
-window.speechSynthesis.speak = (u) => { window.__spoken.push([u.lang, u.text]); setTimeout(() => u.onend && u.onend(), 20); };
+window.speechSynthesis.getVoices = () => [];  // like Android, which often lists none
+window.speechSynthesis.speak = (u) => { window.__spoken.push([u.lang, u.text]); setTimeout(() => { u.onstart && u.onstart(); setTimeout(() => u.onend && u.onend(), 20); }, 10); };
 """
 
 
@@ -74,10 +75,10 @@ def test_no_pin_warning_for_other_scams_or_safe_results(site):
 def test_listen_reads_the_result_in_the_chosen_language(site):
     with run_check(site, fake_report("collect_request_fraud"), "te") as page:
         page.get_by_role("button", name="వినండి").last.click()
-        page.wait_for_timeout(200)
-        lang, text = page.evaluate("window.__spoken")[0]
-        assert lang == "te-IN"
-        assert "PIN ఎంటర్ చేయవద్దు" in text
+        page.wait_for_function("window.__spoken.length > 0")
+        spoken = page.evaluate("window.__spoken")
+        assert {lang for lang, _ in spoken} == {"te-IN"}
+        assert "PIN ఎంటర్ చేయవద్దు" in " ".join(text for _, text in spoken)
 
 
 def test_warn_family_opens_whatsapp_without_the_message_text(site):
@@ -95,3 +96,29 @@ def test_warn_family_is_hidden_for_safe_results(site):
     with run_check(site, fake_report("general", verdict="SAFE", signal="No strong signals")) as page:
         page.wait_for_timeout(600)
         assert page.get_by_role("link", name="Warn my family").count() == 0
+
+
+def test_listen_explains_when_the_phone_has_no_voice_for_the_language(site):
+    with run_check(site, fake_report("collect_request_fraud"), "te") as page:
+        page.evaluate("window.speechSynthesis.getVoices = () => [{lang: 'en-US', name: 'English'}]")
+        page.get_by_role("button", name="వినండి").last.click()
+        expect(page.get_by_role("status").filter(has_text="తెలుగు వాయిస్ లేదు")).to_be_visible()
+        assert page.evaluate("window.__spoken.length") == 0
+        expect(page.get_by_role("button", name="వినండి").last).to_be_visible()  # button is usable again
+
+
+def test_long_results_are_read_one_sentence_at_a_time(site):
+    with run_check(site, fake_report("collect_request_fraud"), "en") as page:
+        page.get_by_role("button", name="Listen").last.click()
+        page.wait_for_function("window.__spoken.length >= 2")
+        spoken = page.evaluate("window.__spoken")
+        assert len(spoken) >= 2 and all(len(text) <= 200 for _, text in spoken)
+
+
+def test_elder_mode_reads_the_real_result_not_a_greeting(site):
+    with run_check(site, fake_report("collect_request_fraud"), "en") as page:
+        page.get_by_role("button", name="Elder Mode: OFF").click()
+        page.wait_for_function("window.__spoken.length > 0")
+        spoken = " ".join(text for _, text in page.evaluate("window.__spoken"))
+        assert "Do not approve the request" in spoken and "Hello. I am Rakshak" not in spoken
+        assert page.get_by_role("button", name="Read Aloud").count() == 0  # one Listen button only
