@@ -4,7 +4,7 @@ import {
   MessageSquare, Image as ImageIcon, Upload, Check, Copy,
   Sparkles, BookOpen, Flag, Info, CreditCard, ThumbsUp,
   Layers, HelpCircle, Zap, Activity, Trash2, ArrowRight,
-  Shield, TrendingUp, Clock, Lightbulb
+  Shield, TrendingUp, Clock, Lightbulb, ClipboardPaste
 } from 'lucide-react';
 import { useTranslation } from '../i18n/useTranslation';
 import RedFlags from '../components/RedFlags';
@@ -52,14 +52,8 @@ export default function AnalyzerPage() {
   const [autoRun, setAutoRun] = useState(false);
   const [installPrompt, setInstallPrompt] = useState(null);
 
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const text = (params.get('text') || '').trim();
-    const title = (params.get('title') || '').trim();
-    const url = (params.get('url') || '').trim();
-    const shared = text || url || title;
-    if (!shared) return;
-
+  // Puts received text in the right box and starts the check.
+  const loadAndCheck = ({ text = '', title = '', url = '' }) => {
     // Android often puts a bare link in "text" instead of "url".
     const bareLink = [url, text, title].find((v) => /^https?:\/\/\S+$/i.test(v));
     if (bareLink) {
@@ -69,10 +63,36 @@ export default function AnalyzerPage() {
       setActiveInputTab('text');
       setTextInput([text || title, url].filter(Boolean).join('\n'));
     }
-    setSharedNotice(true);
     setAutoRun(true);
+  };
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const shared = {
+      text: (params.get('text') || '').trim(),
+      title: (params.get('title') || '').trim(),
+      url: (params.get('url') || '').trim(),
+    };
+    if (!shared.text && !shared.url && !shared.title) return;
+    loadAndCheck(shared);
+    setSharedNotice(true);
     window.history.replaceState(null, '', window.location.pathname);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const pasteAndCheck = async () => {
+    setError('');
+    try {
+      const copied = (await navigator.clipboard.readText()).trim();
+      if (!copied) {
+        setError('Nothing copied yet. Copy the message first, then tap Paste & check.');
+        return;
+      }
+      loadAndCheck({ text: copied });
+    } catch {
+      setError('Could not read what you copied. Allow paste when asked, or paste it into the box yourself.');
+    }
+  };
 
   useEffect(() => {
     const remember = (e) => { e.preventDefault(); setInstallPrompt(e); };
@@ -325,6 +345,10 @@ export default function AnalyzerPage() {
                 <button type="button" onClick={handleClear} className="min-h-[44px] px-4 rounded-lg text-sm font-semibold text-ink-muted hover:text-ink flex items-center justify-center gap-2">
                   <Trash2 className="w-4 h-4" />
                   <span>Clear</span>
+                </button>
+                <button type="button" onClick={pasteAndCheck} disabled={loading} className="min-h-[48px] px-5 rounded-xl text-sm font-semibold border border-border bg-navy-surface text-ink hover:border-gold-500 flex items-center justify-center gap-2 disabled:opacity-60">
+                  <ClipboardPaste className="w-4 h-4" />
+                  <span>Paste & check</span>
                 </button>
                 <button type="button" onClick={handleAnalyze} disabled={loading} className="btn-gold-primary min-h-[48px] px-8 rounded-xl text-sm flex items-center justify-center gap-2 disabled:opacity-60">
                   <span>{loading ? 'Checking…' : 'Analyze Threat'}</span>
