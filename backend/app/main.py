@@ -49,6 +49,13 @@ app.add_middleware(
 @app.on_event("startup")
 async def on_startup():
     init_admin()
+    # Render's free plan wipes the database on every restart. Put the labelled demo rows
+    # back so the "Simulated demo data" view is never empty (live data is not touched).
+    try:
+        from .scripts.seed_db import seed_database
+        seed_database()
+    except Exception as exc:  # the app must still start if seeding fails
+        print(f"Demo data seeding skipped: {exc}")
     from .channels.telegram import start_telegram_background_tasks
     await start_telegram_background_tasks()
 
