@@ -1,6 +1,9 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import {
   Send,
+  Loader2,
+  Volume2,
+  VolumeX,
   User,
   ShieldCheck,
   ShieldAlert,
@@ -17,7 +20,8 @@ import {
   BookOpen
 } from 'lucide-react';
 import { useTranslation } from '../i18n/useTranslation';
-import VoiceInput from '../components/VoiceInput';
+import VoiceInput, { voiceStatusText } from '../components/VoiceInput';
+import { speak, stopSpeaking, plainTextForSpeech, speechSupported } from '../utils/speech';
 import MarkdownRenderer from '../components/MarkdownRenderer';
 import GuardianAvatar from '../components/GuardianAvatar';
 import AboutRakshakModal from '../components/AboutRakshakModal';
@@ -28,11 +32,23 @@ import CheckableStepsCard from '../components/CheckableStepsCard';
 import EmergencyPlaybookCard from '../components/EmergencyPlaybookCard';
 import CitationCard from '../components/CitationCard';
 import SecurityTipCard from '../components/SecurityTipCard';
-import FamilyElderMode from '../components/FamilyElderMode';
 import { chatAssistant } from '../api/client';
 
 export default function AssistantPage() {
   const { language, setLanguage, t } = useTranslation();
+
+  const placeholders = {
+    analyze: {
+      en: 'Paste a suspicious message, link or UPI ID to check it…',
+      hi: 'जाँचने के लिए कोई संदिग्ध संदेश, लिंक या UPI आईडी यहाँ पेस्ट करें…',
+      te: 'తనిఖీ చేయడానికి అనుమానాస్పద మెసేజ్, లింక్ లేదా UPI ఐడి ఇక్కడ పేస్ట్ చేయండి…',
+    },
+    help: {
+      en: 'Ask how to report to 1930, block UPI requests or recover lost money…',
+      hi: 'साइबर सुरक्षा, 1930 पर शिकायत या UPI सुरक्षा के बारे में कुछ भी पूछें…',
+      te: 'సైబర్ భద్రత, 1930 ఫిర్యాదు లేదా UPI భద్రత గురించి ఏదైనా అడగండి…',
+    },
+  };
 
   // Mode: 'help' (Ask a question) vs 'analyze' (Check a message)
   const [mode, setMode] = useState('help');
@@ -41,7 +57,12 @@ export default function AssistantPage() {
   const [loading, setLoading] = useState(false);
   const [guardianState, setGuardianState] = useState('idle');
   const [showScrollBottom, setShowScrollBottom] = useState(false);
-  const [isElderMode, setIsElderMode] = useState(false);
+  const [voice, setVoice] = useState({ state: 'idle', message: '' });
+  const [speakingId, setSpeakingId] = useState(null);
+  const [speechNote, setSpeechNote] = useState('');
+  const sendingRef = useRef(false);
+  const voiceBase = useRef('');
+  const voiceControl = useRef(null);
 
   // Modals
   const [aboutOpen, setAboutOpen] = useState(false);
@@ -53,6 +74,38 @@ export default function AssistantPage() {
   const chatContainerRef = useRef(null);
   const inputRef = useRef(null);
   const fileInputRef = useRef(null);
+
+  // The message box grows with what is typed, up to a maximum height, then scrolls.
+  useLayoutEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
+    el.style.overflowY = el.scrollHeight > 200 ? 'auto' : 'hidden';
+  }, [input]);
+
+  // Stop any spoken answer when leaving the page or changing language.
+  useEffect(() => () => stopSpeaking(), []);
+  useEffect(() => { stopSpeaking(); setSpeakingId(null); setSpeechNote(''); }, [language]);
+
+  const speakMessage = (msg) => {
+    if (speakingId === msg.id) { stopSpeaking(); setSpeakingId(null); return; }
+    setSpeechNote('');
+    setSpeakingId(msg.id);
+    speak(plainTextForSpeech(msg.text), msg.language || language, {
+      onEnd: () => setSpeakingId(null),
+      onError: (kind) => {
+        setSpeakingId(null);
+        setSpeechNote(kind === 'no-voice'
+          ? (language === 'hi' ? 'इस फ़ोन में हिंदी आवाज़ नहीं है। सेटिंग में टेक्स्ट-टू-स्पीच से जोड़ें।'
+            : language === 'te' ? 'ఈ ఫోన్‌లో తెలుగు వాయిస్ లేదు. సెట్టింగ్స్‌లో టెక్స్ట్-టు-స్పీచ్ నుండి జోడించండి.'
+            : 'This device has no voice for this language. Add one under text-to-speech in settings.')
+          : (language === 'hi' ? 'आवाज़ नहीं आई। वॉल्यूम और टेक्स्ट-टू-स्पीच इंजन जांचें।'
+            : language === 'te' ? 'శబ్దం రాలేదు. వాల్యూమ్, టెక్స్ట్-టు-స్పీచ్ ఇంజిన్ చూడండి.'
+            : 'No sound came out. Check the volume and the text-to-speech engine.'));
+      },
+    });
+  };
 
   // Global Keyboard Shortcuts (Ctrl+K, Escape, Alt+1/2/3)
   useEffect(() => {
@@ -143,7 +196,9 @@ export default function AssistantPage() {
   // Core Send Handler
   const handleSend = async (queryText) => {
     const textToSend = (queryText || input).trim();
-    if (!textToSend || loading) return;
+    if (!textToSend || loading || sendingRef.current) return;
+    sendingRef.current = true;
+    voiceControl.current?.abort();
 
     const userMsg = {
       id: `usr_${Date.now()}`,
@@ -183,6 +238,7 @@ export default function AssistantPage() {
         id: `ast_${Date.now()}`,
         sender: 'assistant',
         text: res.reply,
+        language: res.language || language,
         verdict: res.verdict,
         score: res.risk_score,
         intent: res.intent,
@@ -213,6 +269,7 @@ export default function AssistantPage() {
       };
       setMessages((prev) => [...prev, errorMsg]);
     } finally {
+      sendingRef.current = false;
       setLoading(false);
     }
   };
@@ -377,35 +434,6 @@ export default function AssistantPage() {
         </div>
       </header>
 
-      {/* Elder Mode Accessibility & Read-Aloud Bar */}
-      <div className="mb-2">
-        <FamilyElderMode
-          isElderMode={isElderMode}
-          setIsElderMode={setIsElderMode}
-          language={language}
-          onCheckMessage={() => {
-            setMode('analyze');
-            inputRef.current?.focus();
-          }}
-          onEmergency={() =>
-            handleSend(
-              language === 'hi'
-                ? "पैसे कट गए क्या करें?"
-                : (language === 'te' ? "డబ్బులు పోయాయి ఏం చేయాలి?" : "I lost money to a scammer")
-            )
-          }
-          onHelp={() =>
-            handleSend(
-              language === 'hi'
-                ? "1930 पर शिकायत कैसे करें?"
-                : (language === 'te' ? "1930 కు ఎలా ఫిర్యాదు చేయాలి?" : "How to report to 1930 helpline?")
-            )
-          }
-          activeVerdict={messages.filter(m => m.sender === 'assistant' && m.verdict).slice(-1)[0]?.verdict}
-          activeAdvice={messages.filter(m => m.sender === 'assistant' && m.text).slice(-1)[0]?.text?.slice(0, 180)}
-        />
-      </div>
-
       {/* ------------------------------------------------------------- */}
       {/* 2. CHAT MESSAGES CONTAINER                                    */}
       {/* ------------------------------------------------------------- */}
@@ -415,9 +443,7 @@ export default function AssistantPage() {
         aria-live="polite"
         aria-atomic="false"
         role="log"
-        className={`flex-1 overflow-y-auto px-2 sm:px-3 py-3 space-y-4 rounded-2xl bg-navy/90 border border-border shadow-inner relative ${
-          isElderMode ? 'text-base sm:text-lg font-medium' : ''
-        }`}
+        className={`flex-1 overflow-y-auto px-2 sm:px-3 py-3 space-y-4 rounded-2xl bg-navy/90 border border-border shadow-inner relative `}
       >
         {/* EMPTY STATE */}
         {messages.length === 0 && (
@@ -616,9 +642,22 @@ export default function AssistantPage() {
                     </div>
                   )}
 
-                  {/* Timestamp */}
-                  <div className="mt-2 text-[10px] text-ink-faint font-mono text-right">
-                    {msg.timestamp}
+                  {/* Listen + timestamp */}
+                  <div className="mt-2 flex items-center justify-between gap-2">
+                    {!isUser && speechSupported() ? (
+                      <button
+                        type="button"
+                        onClick={() => speakMessage(msg)}
+                        aria-label={speakingId === msg.id ? 'Stop reading' : 'Read this answer aloud'}
+                        className="min-h-[36px] px-2.5 rounded-lg border border-border bg-navy text-xs font-medium text-ink-muted hover:text-ink flex items-center gap-1.5"
+                      >
+                        {speakingId === msg.id ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+                        <span>{speakingId === msg.id
+                          ? (language === 'hi' ? 'रोकें' : language === 'te' ? 'ఆపండి' : 'Stop')
+                          : (language === 'hi' ? 'सुनें' : language === 'te' ? 'వినండి' : 'Listen')}</span>
+                      </button>
+                    ) : <span />}
+                    <span className="text-[10px] text-ink-faint font-mono">{msg.timestamp}</span>
                   </div>
                 </div>
               </div>
@@ -716,8 +755,7 @@ export default function AssistantPage() {
         </div>
 
         {/* Input Box */}
-        <div className="relative flex items-center gap-2 p-1.5 bg-navy-surface/95 border border-border focus-within:border-teal rounded-2xl shadow-xl backdrop-blur-md">
-          {/* File Attachment */}
+        <div className="rounded-2xl border border-border bg-navy-surface shadow-sm focus-within:border-teal transition-colors">
           <input
             type="file"
             ref={fileInputRef}
@@ -725,57 +763,65 @@ export default function AssistantPage() {
             className="hidden"
             accept="image/*,.txt,.eml"
           />
-          <button
-            onClick={() => fileInputRef.current?.click()}
-            className="p-2 text-ink-muted hover:text-teal hover:bg-navy-raised rounded-xl transition-colors"
-            title="Attach screenshot or message text"
-          >
-            <Paperclip className="w-4 h-4" />
-          </button>
 
-          {/* Text Input */}
           <textarea
             ref={inputRef}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault();
                 handleSend();
               }
             }}
-            rows={1}
-            placeholder={
-              mode === 'analyze'
-                ? (language === 'hi' ? 'सत्यापन के लिए कोई संदिग्ध संदेश, लिंक या यूपीआई आईडी यहाँ पेस्ट करें...' : 'Paste a suspicious message, link, or UPI ID to scan for fraud...')
-                : (language === 'hi' ? 'साइबर सुरक्षा या 1930 रिपोर्टिंग के बारे में कुछ भी पूछें...' : 'Ask how to report to 1930, block UPI, or recover lost funds...')
-            }
-            className="flex-1 bg-transparent border-0 text-ink text-xs sm:text-sm placeholder:text-ink-faint focus:outline-none focus:ring-0 resize-none py-1.5 max-h-32"
+            rows={2}
+            aria-label={placeholders[mode][language] || placeholders[mode].en}
+            aria-busy={loading}
+            placeholder={placeholders[mode][language] || placeholders[mode].en}
+            className="block w-full resize-none bg-transparent border-0 rounded-t-2xl px-4 pt-3.5 pb-2 text-base leading-relaxed text-ink placeholder:text-ink-faint focus:outline-none focus:ring-0 min-h-[3.5rem]"
           />
 
-          {/* Voice Input with Web Speech API */}
-          <VoiceInput
-            language={language}
-            onTranscript={(trans) => {
-              setInput((prev) => (prev ? `${prev} ${trans}` : trans));
-              setGuardianState('listening');
-            }}
-          />
+          {(voice.state !== 'idle' || voice.message) && (
+            <p role="status" className="px-4 pb-1 text-xs text-ink-muted">
+              {voice.message || voiceStatusText(language, voice.state)}
+            </p>
+          )}
 
-          {/* Send Button */}
-          <button
-            onClick={() => handleSend()}
-            disabled={!input.trim() || loading}
-            className={`p-2.5 rounded-xl flex items-center justify-center transition-all ${
-              input.trim() && !loading
-                ? 'bg-gradient-to-r from-gold-500 to-gold-400 text-navy-deep font-bold shadow-lg shadow-gold/30 hover:shadow-glow-gold'
-                : 'bg-navy text-ink-faint cursor-not-allowed'
-            }`}
-            aria-label="Send message"
-          >
-            <Send className="w-4 h-4" />
-          </button>
+          <div className="flex flex-wrap items-center gap-2 px-2.5 pb-2.5 pt-1">
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="h-11 w-11 shrink-0 rounded-xl text-ink-muted hover:text-teal hover:bg-navy-raised transition-colors flex items-center justify-center"
+              title="Attach screenshot or message text"
+              aria-label="Attach screenshot or message text"
+            >
+              <Paperclip className="w-5 h-5" />
+            </button>
+
+            <div className="ml-auto flex items-center gap-2">
+              <VoiceInput
+                controlRef={voiceControl}
+                onListeningStart={() => { voiceBase.current = input; }}
+                onTranscript={(heard) => setInput(voiceBase.current ? `${voiceBase.current} ${heard}` : heard)}
+                onStateChange={(v) => { setVoice(v); setGuardianState(v.state === 'listening' ? 'listening' : 'idle'); }}
+              />
+              <button
+                type="button"
+                onClick={() => handleSend()}
+                disabled={!input.trim() || loading}
+                className={`h-11 w-11 shrink-0 rounded-xl flex items-center justify-center transition-all ${
+                  input.trim() && !loading
+                    ? 'bg-gradient-to-r from-gold-500 to-gold-400 text-navy-deep shadow-md hover:shadow-glow-gold'
+                    : 'bg-navy text-ink-faint cursor-not-allowed'
+                }`}
+                aria-label="Send message"
+              >
+                {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Send className="w-5 h-5" />}
+              </button>
+            </div>
+          </div>
         </div>
+        {speechNote && <p role="status" className="px-1 text-xs text-ink-muted">{speechNote}</p>}
       </footer>
 
       {/* ------------------------------------------------------------- */}

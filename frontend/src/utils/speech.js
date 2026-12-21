@@ -24,6 +24,18 @@ function loadVoices(timeoutMs = 800) {
   });
 }
 
+/** Removes markdown, links and emoji so the voice reads only the words. */
+export function plainTextForSpeech(markdown) {
+  return String(markdown || '')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/https?:\/\/\S+/g, '')
+    .replace(/[#*_`>~|]/g, '')
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, '')
+    .replace(/^\s*[-\u2022]\s+/gm, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export function splitSentences(text, maxLen = 180) {
   const parts = String(text).replace(/\s+/g, ' ').trim().split(/(?<=[.!?\u0964])\s+/);
   const out = [];

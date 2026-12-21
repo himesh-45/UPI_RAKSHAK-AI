@@ -45,3 +45,6 @@ upi_rakshak_submission.zip
 Thumbs.db
 cloudflared.exe
 *.exe
+
+# Android app build output
+android/build/

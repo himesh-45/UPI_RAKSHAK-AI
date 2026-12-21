@@ -36,6 +36,7 @@ from .templates import (
     format_out_of_scope_response
 )
 from .generator import answer_generator
+from . import playbooks
 
 class AssistantService:
     """
@@ -44,13 +45,55 @@ class AssistantService:
     knowledge base retrieval, and strict non-hallucination guardrails.
     """
 
+    def _playbook_response(self, topic: str, lang: str, follow_up: bool) -> AssistantChatResponse:
+        page = playbooks.render(topic, lang, follow_up=follow_up)
+        buttons = {
+            "en": ("🚨 Dial 1930 Helpline", "🌐 cybercrime.gov.in", "🔍 Check a Message"),
+            "hi": ("🚨 1930 हेल्पलाइन डायल करें", "🌐 cybercrime.gov.in", "🔍 संदेश जांचें"),
+            "te": ("🚨 1930 హెల్ప్‌లైన్ డయల్ చేయండి", "🌐 cybercrime.gov.in", "🔍 మెసేజ్ తనిఖీ చేయండి"),
+        }[page["language"]]
+        return AssistantChatResponse(
+            reply=page["reply"],
+            language=page["language"],
+            verdict=None,       # a how-to answer never carries a verdict
+            risk_score=None,
+            citations=[RAGCitation(
+                title=page["title"],
+                content=page["summary"],
+                source=page["source"],
+                actionable_guidance=page["steps"][0],
+            )],
+            recommended_actions=page["steps"],
+            intent="HELP",
+            quick_replies=page["quick_replies"],
+            action_buttons=[
+                {"label": buttons[0], "action": "dial_1930"},
+                {"label": buttons[1], "action": "open_url", "url": "https://cybercrime.gov.in"},
+                {"label": buttons[2], "action": "prompt_analyze"},
+            ],
+        )
+
     def analyze_and_respond(self, req: AssistantChatRequest) -> AssistantChatResponse:
         message = req.message.strip()
         requested_lang = req.language
 
-        # Detect language of message if not explicitly specified
+        # Answer in the language the user chose. "in Telugu" typed in the question, or a
+        # message written in Hindi or Telugu script, takes priority over the selector.
         detected_lang = nlp_classifier.detect_language(message)
-        effective_lang = requested_lang if requested_lang in ["en", "hi", "te"] else detected_lang
+        effective_lang = playbooks.language_for(message, requested_lang)
+        if requested_lang not in ["en", "hi", "te"] and effective_lang == "en":
+            effective_lang = detected_lang
+
+        # 0. Reviewed answers for the most common questions (checked before the general search,
+        #    which sometimes picked an unrelated article). Jailbreak attempts are not answered here.
+        if not answer_generator.guardrails.detect_prompt_injection(message):
+            topic = playbooks.match(message)
+            follow_up = False
+            if not topic:
+                topic = playbooks.match_follow_up(message, req.history)
+                follow_up = bool(topic)
+            if topic:
+                return self._playbook_response(topic, effective_lang, follow_up)
 
         # 1. Intent Classification
         intent_res = intent_classifier.classify(message, history=req.history)

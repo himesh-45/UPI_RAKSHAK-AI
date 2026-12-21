@@ -115,10 +115,8 @@ def test_long_results_are_read_one_sentence_at_a_time(site):
         assert len(spoken) >= 2 and all(len(text) <= 200 for _, text in spoken)
 
 
-def test_elder_mode_reads_the_real_result_not_a_greeting(site):
+def test_elder_mode_is_gone_from_the_check_page(site):
     with run_check(site, fake_report("collect_request_fraud"), "en") as page:
-        page.get_by_role("button", name="Elder Mode: OFF").click()
-        page.wait_for_function("window.__spoken.length > 0")
-        spoken = " ".join(text for _, text in page.evaluate("window.__spoken"))
-        assert "Do not approve the request" in spoken and "Hello. I am Rakshak" not in spoken
-        assert page.get_by_role("button", name="Read Aloud").count() == 0  # one Listen button only
+        expect(page.get_by_role("button", name="Listen").last).to_be_visible()  # one Listen button
+        assert page.get_by_text("Elder Mode").count() == 0
+        assert page.get_by_role("button", name="Read Aloud").count() == 0

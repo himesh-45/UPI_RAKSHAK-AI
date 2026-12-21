@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   ShieldAlert, ShieldCheck, AlertTriangle, Link as LinkIcon,
   MessageSquare, Image as ImageIcon, Upload, Check, Copy,
@@ -13,14 +13,13 @@ import ScoreGauge from '../components/ScoreGauge';
 import EvidenceList from '../components/EvidenceList';
 import ActionBox from '../components/ActionBox';
 import ReportModal from '../components/ReportModal';
-import VoiceInput from '../components/VoiceInput';
+import VoiceInput, { voiceStatusText } from '../components/VoiceInput';
 import TokenHighlighter from '../components/TokenHighlighter';
 import ScoreWaterfall from '../components/ScoreWaterfall';
 import ScamTimeline from '../components/ScamTimeline';
 import PreFilled1930Modal from '../components/PreFilled1930Modal';
 import FeedbackModal from '../components/FeedbackModal';
 import VpaCheckTab from '../components/VpaCheckTab';
-import FamilyElderMode from '../components/FamilyElderMode';
 import ResultHelpers, { PinWarning, needsPinWarning } from '../components/ResultHelpers';
 import JudgeModeModal from '../components/JudgeModeModal';
 import ModelHonestyPanel from '../components/ModelHonestyPanel';
@@ -29,6 +28,9 @@ import { analyzeText, analyzeUrl, analyzeImage } from '../api/client';
 
 export default function AnalyzerPage() {
   const { language, t } = useTranslation();
+  const voiceBase = useRef('');
+  const voiceControl = useRef(null);
+  const [voiceStatus, setVoiceStatus] = useState({ state: 'idle', message: '' });
   const [activeInputTab, setActiveInputTab] = useState('text'); // 'text', 'url', 'image', 'vpa'
   const [textInput, setTextInput] = useState('');
   const [urlInput, setUrlInput] = useState('');
@@ -45,7 +47,6 @@ export default function AnalyzerPage() {
   const [feedbackModalOpen, setFeedbackModalOpen] = useState(false);
   const [judgeModalOpen, setJudgeModalOpen] = useState(false);
   const [llmModalOpen, setLlmModalOpen] = useState(false);
-  const [isElderMode, setIsElderMode] = useState(false);
   const [honestyModalOpen, setHonestyModalOpen] = useState(false);
 
   // Shared from WhatsApp, SMS or another app (Web Share Target): fill the box and check it.
@@ -156,6 +157,7 @@ export default function AnalyzerPage() {
   };
 
   const handleAnalyze = async () => {
+    voiceControl.current?.abort();
     setLoading(true);
     setError('');
     setReport(null);
@@ -227,7 +229,7 @@ export default function AnalyzerPage() {
   const headline = !report ? '' : report.verdict === 'HIGH RISK' ? 'This looks like a scam' : report.verdict === 'SUSPICIOUS' ? 'Be careful with this' : (isUncertain ? 'Not enough to judge' : 'No strong scam signals found');
 
   return (
-    <div className={`max-w-4xl mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-8 ${isElderMode ? 'text-base font-medium' : ''}`}>
+    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-8">
 
       <div className="space-y-3">
         <h1 className="text-4xl sm:text-6xl font-extrabold tracking-tight leading-[1.05] text-ink [text-wrap:balance]">{t('hero.title')}</h1>
@@ -286,11 +288,16 @@ export default function AnalyzerPage() {
               />
               <div className="flex items-center justify-between gap-2">
                 <VoiceInput
-                  onTranscript={(txt) => setTextInput((prev) => (prev ? prev + ' ' + txt : txt))}
-                  selectedLang={language === 'hi' ? 'hi-IN' : (language === 'te' ? 'te-IN' : 'en-IN')}
+                  controlRef={voiceControl}
+                  onListeningStart={() => { voiceBase.current = textInput; }}
+                  onTranscript={(txt) => setTextInput((voiceBase.current ? `${voiceBase.current} ` : '') + txt)}
+                  onStateChange={setVoiceStatus}
                 />
                 <span className="text-xs text-ink-faint">{textInput.length}/500</span>
               </div>
+              {(voiceStatus.message || voiceStatus.state !== 'idle') && (
+                <p role="status" className="text-xs text-ink-muted">{voiceStatus.message || voiceStatusText(language, voiceStatus.state)}</p>
+              )}
               <RedFlags text={textInput} />
             </div>
           )}
@@ -455,17 +462,6 @@ export default function AnalyzerPage() {
           <div className="space-y-3 pb-6 border-b border-border">
             <div className="flex items-center justify-between gap-3 flex-wrap">
               <h2 className="text-lg font-bold text-ink capitalize">{report.detected_category.replace(/_/g, ' ')}</h2>
-              <FamilyElderMode
-                explanationText={report.plain_language_explanation}
-                language={report.language || language}
-                isElderMode={isElderMode}
-                setIsElderMode={setIsElderMode}
-                activeVerdict={report.verdict}
-                activeAdvice={report.recommended_actions?.[0] || report.plain_language_explanation}
-                hideListen
-                onCheckMessage={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-                onHelp={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-              />
             </div>
             <p className="text-ink-muted leading-relaxed text-sm">{report.plain_language_explanation}</p>
           </div>

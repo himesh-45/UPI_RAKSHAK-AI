@@ -167,20 +167,4 @@ button:focus-visible, a:focus-visible, textarea:focus-visible, input:focus-visib
 .scanning::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 56px; border-bottom: 2px solid var(--gold-500); background: linear-gradient(transparent, rgb(var(--gold-500-rgb) / .14)); animation: sweep 1.1s linear infinite; }
 @keyframes sweep { from { transform: translateY(-60px); } to { transform: translateY(170px); } }
 
-/* Animated backdrop */
-#root > div { background: transparent; }
-.backdrop { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; --mx: 50%; --my: 30%; }
-.bd-wash { position: absolute; width: 70vmax; height: 70vmax; border-radius: 50%; animation: drift 18s ease-in-out infinite alternate; }
-.bd-wash-1 { left: -30vmax; top: -30vmax; background: radial-gradient(closest-side, rgb(var(--gold-500-rgb) / .22), transparent); }
-.bd-wash-2 { right: -30vmax; bottom: -35vmax; background: radial-gradient(closest-side, rgb(var(--verdict-danger-rgb) / .14), transparent); animation-delay: -9s; }
-@keyframes drift { to { transform: translate(8vmax, 6vmax) scale(1.12); } }
-.bd-dots { position: absolute; inset: 0; background-image: radial-gradient(rgb(var(--text-rgb) / .14) 1px, transparent 1.5px); background-size: 24px 24px; }
-.bd-spot { background-image: radial-gradient(var(--gold-500) 1.6px, transparent 2px); -webkit-mask-image: radial-gradient(180px at var(--mx) var(--my), #000, transparent); mask-image: radial-gradient(180px at var(--mx) var(--my), #000, transparent); }
-.bd-radar { position: absolute; top: -420px; right: -300px; width: 900px; height: 900px; border-radius: 50%;
-  background: repeating-radial-gradient(circle, transparent 0 88px, rgb(var(--gold-500-rgb) / .16) 89px 90px);
-  -webkit-mask-image: radial-gradient(closest-side, #000 60%, transparent); mask-image: radial-gradient(closest-side, #000 60%, transparent); }
-.bd-radar::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(rgb(var(--gold-500-rgb) / .2), transparent 70deg); animation: spin 9s linear infinite; }
-.bd-bubble { position: absolute; display: none; max-width: 165px; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 14px 14px 14px 4px; font-size: 12px; line-height: 1.35; color: var(--text-muted); background: var(--surface); border: 1px solid var(--border); opacity: .6; animation: bob 7s ease-in-out infinite alternate; }
-.bd-bubble b { flex: none; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; color: var(--verdict-danger); background: rgb(var(--verdict-danger-rgb) / .12); }
-@media (min-width: 1220px) { .bd-bubble { display: flex; } }
-@keyframes bob { from { transform: translateY(-12px) rotate(-2deg); } to { transform: translateY(14px) rotate(2deg); } }
+/* Page background: see components/ui/gradient-background-4.tsx */

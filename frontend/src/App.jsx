@@ -69,8 +69,8 @@ function AppContent() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-navy-deep text-ink transition-colors duration-200 overflow-x-hidden">
-      <Backdrop showBubbles={activeTab === 'analyzer'} />
+    <div className="relative isolate min-h-screen flex flex-col bg-navy-deep text-ink transition-colors duration-200 overflow-x-hidden">
+      <Backdrop />
       <Navbar
         activeTab={activeTab}
         setActiveTab={setActiveTab}
