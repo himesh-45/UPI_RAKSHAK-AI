@@ -61,14 +61,6 @@ Deploying UPI Rakshak AI on Render (render.com) provides an instant, public HTTP
 3. Configure settings:
    - **Name**: `upi-rakshak-ai`
    - **Runtime**: Docker (uses the root `Dockerfile`, which installs Tesseract for screenshot reading; no build or start command)
-4. Add Environment Variables:
-   - `DATABASE_URL`: `sqlite:///./backend/data/upi_rakshak.db`
-   - `JWT_SECRET`: `<generated_random_secret>`
-   - `ADMIN_EMAIL`: `admin@upirakshak.ai`
-   - `SENDER_HASH_SALT`: `<random_salt>`
-   - `TELEGRAM_BOT_USERNAME`: `upi_rakshak_bot`
-   - `TELEGRAM_BOT_TOKEN`: `<your_telegram_bot_token_from_BotFather>`
-   - `TELEGRAM_WEBHOOK_SECRET`: `<random_webhook_secret>`
 5. Click **Deploy Web Service**.
 
 ---
