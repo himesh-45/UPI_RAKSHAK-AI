@@ -172,3 +172,40 @@ def test_only_one_analysis_request_runs_at_a_time(page):
     button.dblclick()
     page.get_by_text("This looks like a scam").wait_for(timeout=60000)
     assert len(calls) == 1
+
+
+# --------------------------------------------------------------- QR codes
+
+def _qr(payload):
+    import qrcode
+    buf = io.BytesIO()
+    qrcode.make(payload).convert("RGB").save(buf, "PNG")
+    return buf.getvalue()
+
+
+def test_a_genuine_payment_qr_shows_who_gets_the_money(page):
+    open_screenshot(page).set_input_files({"name": "shop.png", "mimeType": "image/png",
+                                           "buffer": _qr("upi://pay?pa=sharmakirana@okicici&pn=Sharma%20Kirana%20Store&am=250")})
+    page.get_by_role("button", name="Analyze Threat").click()
+    expect(page.get_by_text("UPI payment QR code")).to_be_visible(timeout=60000)
+    expect(page.get_by_text("Sharma Kirana Store").first).to_be_visible()
+    expect(page.get_by_text("sharmakirana@okicici").first).to_be_visible()
+    expect(page.get_by_text("Rs. 250", exact=True)).to_be_visible()
+    expect(page.get_by_text("Scanning this QR sends money from your account")).to_be_visible()
+
+
+def test_a_scam_qr_is_called_a_scam_with_the_reason(page):
+    open_screenshot(page).set_input_files({"name": "refund.png", "mimeType": "image/png",
+                                           "buffer": _qr("upi://pay?pa=9876543210@ybl&pn=SBI%20Refund%20Desk&am=4999&tn=cashback%20refund")})
+    page.get_by_role("button", name="Analyze Threat").click()
+    expect(page.get_by_text("This looks like a scam")).to_be_visible(timeout=60000)
+    expect(page.get_by_text("Deceptive QR Payment Lure").first).to_be_visible()
+
+
+def test_a_payment_request_is_cautioned_but_not_a_flat_high_score(page):
+    open_tab(page, "UPI ID")
+    page.get_by_placeholder("e.g. name@oksbi, phonepe-support@ybl, 9876543210@paytm").fill("rahul@okhdfcbank")
+    page.get_by_label(re.compile("someone asking YOU to pay", re.I)).check()
+    page.get_by_role("button", name="Safe-Check This UPI ID").click()
+    expect(page.get_by_text("Indicator score: 45 / 100")).to_be_visible()
+    expect(page.get_by_text("started this payment yourself")).to_be_visible()

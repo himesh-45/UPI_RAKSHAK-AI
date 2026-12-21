@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, FileSearch, ImageOff } from 'lucide-react';
+import { AlertTriangle, FileSearch, ImageOff, QrCode } from 'lucide-react';
 
 const ENTITY_LABELS = [
   ['urls', 'Links'],
@@ -36,6 +36,44 @@ export function UnreadableScreenshot({ report, onTryAgain }) {
   );
 }
 
+const QR_KIND = {
+  pay: 'Scanning this QR sends money from your account',
+  collect: 'This QR is a request for you to pay',
+  mandate: 'This QR sets up repeated automatic payments from your account',
+};
+
+// What a payment QR really does: who gets the money, how much, and the note attached.
+function PaymentQr({ qr }) {
+  const pay = qr?.payment;
+  if (!pay) return null;
+  const rows = [
+    ['Pays to', pay.payee_name || 'No name in the code'],
+    ['UPI ID', pay.payee_vpa || 'Missing'],
+    ['App or bank', pay.provider || 'Not in our list of known apps and banks'],
+    ['Amount', pay.amount ? `Rs. ${pay.amount}` : 'Not fixed. You type it in your app'],
+    ['Note', pay.note || 'None'],
+  ];
+  return (
+    <div className="rounded-xl border border-border bg-navy-deep p-4 space-y-3">
+      <div className="flex items-start gap-2">
+        <QrCode className="w-5 h-5 text-teal shrink-0 mt-0.5" />
+        <div>
+          <p className="text-sm font-bold text-ink">UPI payment QR code</p>
+          <p className="text-xs text-ink-muted">{QR_KIND[pay.kind] || QR_KIND.pay}. Check the name below matches who you mean to pay.</p>
+        </div>
+      </div>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+        {rows.map(([label, value]) => (
+          <React.Fragment key={label}>
+            <dt className="text-xs font-bold text-ink-muted pt-0.5">{label}</dt>
+            <dd className="text-ink break-all font-mono text-xs sm:text-sm">{value}</dd>
+          </React.Fragment>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
 // Shows what was actually read from the picture, so the verdict can be checked against its basis.
 export default function ScreenshotFindings({ report }) {
   const info = report?.image_analysis;
@@ -55,6 +93,8 @@ export default function ScreenshotFindings({ report }) {
           <span>Only a little text could be read, so this result may be incomplete. A sharper, full screenshot gives a better check.</span>
         </p>
       )}
+
+      <PaymentQr qr={info.qr} />
 
       {found.length > 0 ? (
         <dl className="grid sm:grid-cols-2 gap-3 text-sm">

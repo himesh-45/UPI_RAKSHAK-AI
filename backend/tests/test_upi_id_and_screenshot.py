@@ -74,7 +74,7 @@ def test_suspicious_indicators_are_reported_with_evidence():
     d = vpa("sbi-refund@ybl", payee_name="SBI Customer Support", amount=15000, is_collect=True).json()
     assert d["verdict"] == "HIGH RISK" and d["outcome"] == "indicators_found"
     text = " ".join(d["reasons"])
-    assert "Impersonation" in text and "Collect Request" in text and "Mismatch" in text
+    assert "Impersonation" in text and "request for you to pay" in text and "Mismatch" in text
     lookalike = vpa("name@okhdfcbnk").json()
     assert lookalike["verdict"] == "SUSPICIOUS" and any("Look-alike" in r for r in lookalike["reasons"])
 

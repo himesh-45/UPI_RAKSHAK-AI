@@ -134,11 +134,16 @@ class VpaVerifier:
         reasons: List[str] = []
         risk_score = 0
 
-        # 2. Collect Request Trap Check
+        # 2. Collect request: someone is asking YOU to pay. Genuine ones exist (a shop you are
+        # paying), but fraudsters use them to make people approve money OUT, so it always warrants
+        # care; how much depends on the other signals below, not on this alone.
         if is_collect:
-            risk_score += 65
-            reasons.append("Collect Request Alert: You are being asked to authorize an outgoing payment or debit mandate.")
-            reasons.append("Crucial Security Rule: In UPI architecture, receiving money NEVER requires you to accept a collect request or enter a PIN.")
+            risk_score += 45
+            reasons.append("This is a request for you to pay. Approve it only if you started this payment yourself and know who is asking.")
+            reasons.append("Receiving money never needs approval or your UPI PIN. If someone says you must approve or enter a PIN to receive money, it is a scam.")
+            if amount and amount >= 5000.0:
+                risk_score += 15
+                reasons.append(f"The request is for a large amount (Rs. {amount:,.0f}). Fraudsters ask for large sums in collect requests.")
 
         # 3. Institutional Impersonation Check in Username
         matched_impersonations = [kw for kw in SUSPICIOUS_HANDLE_PREFIXES if kw in username]

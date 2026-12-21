@@ -155,9 +155,9 @@ export default function VpaCheckTab() {
           />
           <label htmlFor="isCollectReq" className="text-xs text-ink-muted cursor-pointer">
             <span className="font-bold text-ink block">
-              Is this a "Payment / Collect Request" received on your phone?
+              Is someone asking YOU to pay, through a "payment request" in your UPI app?
             </span>
-            Check this if your UPI app says "Payment Request from...", "Approve to receive", or asks for your 4/6 digit UPI PIN.
+            Tick this only if your UPI app shows "Payment request from…" or asks you to approve and enter your PIN. If you are simply sending money to this ID, leave it unticked.
           </label>
         </div>
 

@@ -32,7 +32,7 @@ def test_vpa_safe_check_collect_request_fraud():
     assert data["verdict"] == "HIGH RISK"
     assert data["risk_score"] >= 70
     assert any("Institutional Brand Impersonation" in r for r in data["reasons"])
-    assert any("Collect Request Alert" in r for r in data["reasons"])
+    assert any("request for you to pay" in r for r in data["reasons"])
 
 def test_vpa_safe_check_malformed():
     res = client.post("/api/analyze/vpa", json={

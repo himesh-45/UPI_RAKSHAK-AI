@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from ..database import get_db
 from ..models.db_models import AnalysisHistory, Feedback
 from ..models.schemas import (
-    TextAnalysisRequest, UrlAnalysisRequest, SafetyReport,
+    TextAnalysisRequest, UrlAnalysisRequest, SafetyReport, EvidenceItem,
     VpaAnalysisRequest, VpaAnalysisResponse,
     BatchAnalysisRequest, BatchAnalysisResponse,
     UserFeedbackRequest, UserFeedbackResponse
@@ -184,6 +184,42 @@ def _image_analysis_info(ocr_res: dict, combined_text: str) -> dict:
     }
 
 
+def _apply_qr_findings(report, qr, info: dict) -> None:
+    """Makes the report say what the QR code really is, instead of whatever the text classifier guessed."""
+    if not qr or not qr.get("has_qr"):
+        return
+    info["qr"] = {"content_type": qr.get("content_type"), "payment": qr.get("payment"), "score": qr.get("qr_score", 0)}
+    payment = qr.get("payment")
+    flagged = qr.get("qr_score", 0) >= 35
+
+    if flagged and report.detected_category == "legitimate":
+        # The classifier only saw the link text. The QR checks found the real problem.
+        kinds = (payment or {}).get("kind")
+        report.detected_category = "collect_request_fraud" if kinds == "collect" else "fake_upi_refund_cashback" if payment else "marketplace_qr_scam"
+        report.recommended_actions = risk_engine.generate_actions(report.verdict, report.detected_category, {}, report.language)
+        report.plain_language_explanation = risk_engine.generate_plain_explanation(
+            report.verdict, report.risk_score, report.detected_category, report.evidence, report.language)
+
+    if payment and not flagged and report.verdict == "SAFE":
+        # The text classifier only saw a link and called it a "service notification"; that says nothing
+        # useful about a QR, so replace it with what the QR checks actually found.
+        report.evidence = [EvidenceItem(
+            signal=f"Payment QR to {payment.get('payee_name') or payment.get('payee_vpa')}: no impersonation, deceptive note, look-alike handle or collect/mandate request found.",
+            source_module="QR_PARSER", weight=0.0, severity="INFO")]
+        report.recommended_actions = [
+            "Check that the name your UPI app shows matches the person or shop you mean to pay.",
+            "Confirm the amount before you enter your UPI PIN.",
+            "Never enter your UPI PIN to receive money. Only paying needs a PIN.",
+        ]
+        amount = f"Rs. {payment['amount']} " if payment.get("amount") else ""
+        who = payment.get("payee_name") or "the payee"
+        report.plain_language_explanation = (
+            f"This QR is a payment code. Scanning it sends {amount}to {who} ({payment.get('payee_vpa')}). "
+            "We found no scam signs in the code itself, but a QR only ever sends money: before you pay, "
+            "check that the name your UPI app shows is the person or shop you mean to pay. Never enter your UPI PIN to receive money."
+        )
+
+
 @router.post("/image", response_model=SafetyReport, dependencies=[Depends(rate_limiter)])
 async def analyze_image(
     file: UploadFile = File(...),
@@ -222,6 +258,7 @@ async def analyze_image(
 
     info = _image_analysis_info(ocr_res, combined_text)
     report.image_analysis = info
+    _apply_qr_findings(report, ocr_res.get("qr_analysis"), info)
 
     if info["status"] != "analyzed":
         # Nothing readable: do not present "no scam signals" as a finding and do not log it.
