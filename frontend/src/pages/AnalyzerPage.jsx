@@ -21,6 +21,7 @@ import PreFilled1930Modal from '../components/PreFilled1930Modal';
 import FeedbackModal from '../components/FeedbackModal';
 import VpaCheckTab from '../components/VpaCheckTab';
 import FamilyElderMode from '../components/FamilyElderMode';
+import ResultHelpers, { PinWarning, needsPinWarning } from '../components/ResultHelpers';
 import JudgeModeModal from '../components/JudgeModeModal';
 import ModelHonestyPanel from '../components/ModelHonestyPanel';
 import LlmComparisonModal from '../components/LlmComparisonModal';
@@ -399,6 +400,8 @@ export default function AnalyzerPage() {
             </ul>
           )}
 
+          {needsPinWarning(report) && <PinWarning language={language} />}
+
           <div className="rounded-xl bg-navy-deep p-4">
             <p className="text-xs font-bold text-ink-muted mb-1">What to do</p>
             <p className="text-sm text-ink font-medium">
@@ -407,6 +410,8 @@ export default function AnalyzerPage() {
                 : (report.recommended_actions?.[0] || 'Never enter your UPI PIN or scan a QR code to receive money.')}
             </p>
           </div>
+
+          <ResultHelpers report={report} language={language} />
 
           <div className="flex flex-wrap gap-2">
             {[
