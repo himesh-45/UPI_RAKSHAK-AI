@@ -1,19 +1,18 @@
 {
+  "id": "/",
   "name": "UPI Rakshak AI — Digital Payment Scam Protection",
   "short_name": "UPI Rakshak",
-  "description": "Multilingual real-time digital-payment scam detection and prevention platform for India.",
+  "description": "Check suspicious messages, links and UPI IDs before you act. Works in English, Hindi and Telugu.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
-  "background_color": "#050A18",
-  "theme_color": "#050A18",
+  "background_color": "#f6f5f1",
+  "theme_color": "#f6f5f1",
   "orientation": "portrait",
   "icons": [
-    {
-      "src": "/favicon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
-    }
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "share_target": {
     "action": "/",

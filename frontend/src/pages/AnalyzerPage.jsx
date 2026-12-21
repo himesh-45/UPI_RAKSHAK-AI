@@ -47,19 +47,45 @@ export default function AnalyzerPage() {
   const [isElderMode, setIsElderMode] = useState(false);
   const [honestyModalOpen, setHonestyModalOpen] = useState(false);
 
-  // Handle PWA Web Share Target params
+  // Shared from WhatsApp, SMS or another app (Web Share Target): fill the box and check it.
+  const [sharedNotice, setSharedNotice] = useState(false);
+  const [autoRun, setAutoRun] = useState(false);
+  const [installPrompt, setInstallPrompt] = useState(null);
+
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const sharedText = params.get('text') || params.get('title');
-    const sharedUrl = params.get('url');
-    if (sharedUrl) {
+    const text = (params.get('text') || '').trim();
+    const title = (params.get('title') || '').trim();
+    const url = (params.get('url') || '').trim();
+    const shared = text || url || title;
+    if (!shared) return;
+
+    // Android often puts a bare link in "text" instead of "url".
+    const bareLink = [url, text, title].find((v) => /^https?:\/\/\S+$/i.test(v));
+    if (bareLink) {
       setActiveInputTab('url');
-      setUrlInput(sharedUrl);
-    } else if (sharedText) {
+      setUrlInput(bareLink);
+    } else {
       setActiveInputTab('text');
-      setTextInput(sharedText);
+      setTextInput([text || title, url].filter(Boolean).join('\n'));
     }
+    setSharedNotice(true);
+    setAutoRun(true);
+    window.history.replaceState(null, '', window.location.pathname);
   }, []);
+
+  useEffect(() => {
+    const remember = (e) => { e.preventDefault(); setInstallPrompt(e); };
+    window.addEventListener('beforeinstallprompt', remember);
+    return () => window.removeEventListener('beforeinstallprompt', remember);
+  }, []);
+
+  const installApp = async () => {
+    if (!installPrompt) return;
+    installPrompt.prompt();
+    await installPrompt.userChoice;
+    setInstallPrompt(null);
+  };
 
   // Load demo examples from public JSON
   useEffect(() => {
@@ -142,6 +168,14 @@ export default function AnalyzerPage() {
     }
   };
 
+  useEffect(() => {
+    if (autoRun && (textInput || urlInput)) {
+      setAutoRun(false);
+      handleAnalyze();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoRun, textInput, urlInput]);
+
   const handleCopySummary = () => {
     if (!report) return;
     const text = `[UPI Rakshak AI Safety Report]\nVerdict: ${report.verdict} (Score: ${report.risk_score}/100)\nCategory: ${report.detected_category}\nExplanation: ${report.plain_language_explanation}\nEmergency Helpline: Dial 1930 / cybercrime.gov.in`;
@@ -184,8 +218,20 @@ export default function AnalyzerPage() {
           <button type="button" onClick={() => setHonestyModalOpen(true)} className="font-semibold text-ink-muted hover:text-ink underline underline-offset-4">
             How accurate is this?
           </button>
+          {installPrompt && (
+            <button type="button" onClick={installApp} className="font-semibold text-ink-muted hover:text-ink underline underline-offset-4">
+              Install on your phone
+            </button>
+          )}
         </div>
       </div>
+
+      {sharedNotice && (
+        <div role="status" className="flex items-center justify-between gap-3 rounded-xl border border-border bg-navy-surface px-4 py-3 text-sm text-ink">
+          <span>Message received from another app. Checking it now.</span>
+          <button type="button" onClick={() => setSharedNotice(false)} className="text-ink-muted hover:text-ink font-semibold">Close</button>
+        </div>
+      )}
 
       <section id="analyzer-input-area" className="glass-card rounded-2xl overflow-hidden">
         <div role="tablist" aria-label="What do you want to check?" className="grid grid-cols-4 border-b border-border">
