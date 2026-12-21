@@ -55,6 +55,8 @@ class SafetyReport(BaseModel):
     citations: List[RAGCitation] = []
     plain_language_explanation: str = ""
     masked_input: str = ""
+    # Only set for screenshot checks: what was actually read from the image.
+    image_analysis: Optional[Dict[str, Any]] = None
     disclaimer: str = (
         "Heuristic risk indicator based on independent pattern detectors. "
         "Not a calibrated statistical probability and not a guarantee of safety. "
@@ -83,7 +85,9 @@ class BatchAnalysisResponse(BaseModel):
     reports: List[SafetyReport]
 
 class VpaAnalysisRequest(BaseModel):
-    vpa: str = Field(min_length=3, max_length=100)
+    # Length and format are judged by the verifier so the user gets a readable
+    # "invalid format" result instead of a raw validation error.
+    vpa: str = Field(min_length=1, max_length=500)
     payee_name: Optional[str] = ""
     amount: Optional[float] = None
     note: Optional[str] = ""
@@ -96,9 +100,14 @@ class VpaAnalysisResponse(BaseModel):
     is_valid_format: bool
     is_collect_request: bool
     risk_score: int
+    # "INVALID FORMAT" | "NO INDICATORS" | "SUSPICIOUS" | "HIGH RISK"
     verdict: str
     reasons: List[str]
     warning_notice: str
+    # Format validation and threat analysis are separate steps.
+    # "invalid_format" | "indicators_found" | "no_indicators"
+    outcome: str = "no_indicators"
+    threat_analysis_performed: bool = True
 
 class UserFeedbackRequest(BaseModel):
     analysis_id: Optional[int] = None

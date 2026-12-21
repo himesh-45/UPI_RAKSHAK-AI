@@ -3,7 +3,7 @@ import re
 from typing import Dict, Any, List, Optional
 import cv2
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps
 import pytesseract
 from .url_scanner import url_scanner
 from .qr_scanner import qr_scanner
@@ -18,6 +18,7 @@ try:
 except Exception:
     RAPID_OCR_AVAILABLE = False
 
+MAX_OCR_SIDE = 2400
 PHONE_REGEX = re.compile(r'(?<!\d)(?:\+91[-\s]?)?[6-9]\d{9}(?!\d)')
 UPI_VPA_REGEX = re.compile(r'\b[a-zA-Z0-9.\-_]{2,}@[a-zA-Z0-9.\-_]{2,}\b')
 AMOUNT_REGEX = re.compile(r'(?i)(?:Rs\.?|INR|₹)\s*([\d,]+(?:\.\d{2})?)')
@@ -131,6 +132,17 @@ class OCRPipeline:
                 "qr_analysis": None,
                 "entities": {}
             }
+
+        # Phone screenshots and photos can be rotated by metadata and very large; normalise
+        # so OCR reads them upright and does not run out of memory on small servers.
+        try:
+            image = ImageOps.exif_transpose(image)
+            longest = max(image.size)
+            if longest > MAX_OCR_SIDE:
+                scale = MAX_OCR_SIDE / longest
+                image = image.resize((max(1, int(image.width * scale)), max(1, int(image.height * scale))))
+        except Exception:
+            pass
 
         # 1. Decode QR code if present
         qr_payload = qr_scanner.decode_qr(image)

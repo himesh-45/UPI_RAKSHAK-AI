@@ -15,8 +15,9 @@ def test_vpa_safe_check_legitimate():
     data = res.json()
     assert data["is_valid_format"] is True
     assert data["provider"] == "Google Pay (HDFC Bank)"
-    assert data["verdict"] == "SAFE"
+    assert data["verdict"] == "NO INDICATORS"   # never "SAFE": a valid format proves nothing
     assert data["risk_score"] <= 34
+    assert data["threat_analysis_performed"] is True
 
 def test_vpa_safe_check_collect_request_fraud():
     res = client.post("/api/analyze/vpa", json={
@@ -41,7 +42,8 @@ def test_vpa_safe_check_malformed():
     assert res.status_code == 200
     data = res.json()
     assert data["is_valid_format"] is False
-    assert data["verdict"] == "HIGH RISK"
+    assert data["verdict"] == "INVALID FORMAT"
+    assert data["outcome"] == "invalid_format"
 
 def test_batch_text_analysis():
     payload = {

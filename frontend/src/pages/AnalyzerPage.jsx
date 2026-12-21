@@ -25,11 +25,16 @@ import JudgeModeModal from '../components/JudgeModeModal';
 import ModelHonestyPanel from '../components/ModelHonestyPanel';
 import LlmComparisonModal from '../components/LlmComparisonModal';
 import { analyzeText, analyzeUrl, analyzeImage } from '../api/client';
+import { imageProblem, MAX_IMAGE_BYTES } from '../utils/imageFile';
+import ScreenshotFindings, { UnreadableScreenshot } from '../components/ScreenshotFindings';
 
 export default function AnalyzerPage() {
   const { language, t } = useTranslation();
   const voiceBase = useRef('');
   const voiceControl = useRef(null);
+  const fileInputRef = useRef(null);
+  const analyzing = useRef(false); // blocks a second request while one is running
+  const [dragOver, setDragOver] = useState(false);
   const [voiceStatus, setVoiceStatus] = useState({ state: 'idle', message: '' });
   const [activeInputTab, setActiveInputTab] = useState('text'); // 'text', 'url', 'image', 'vpa'
   const [textInput, setTextInput] = useState('');
@@ -117,13 +122,39 @@ export default function AnalyzerPage() {
       .catch((err) => console.warn('Could not load demo examples:', err));
   }, []);
 
-  const handleFileChange = (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      setSelectedFile(file);
-      setFilePreview(URL.createObjectURL(file));
-      setError('');
+  // Accepts a screenshot only if it is a supported image of a sensible size.
+  const chooseFile = (file) => {
+    if (!file) return;
+    const problem = imageProblem(file);
+    if (problem) {
+      setError(problem);
+      return;
     }
+    if (filePreview) URL.revokeObjectURL(filePreview);
+    setSelectedFile(file);
+    setFilePreview(URL.createObjectURL(file));
+    setReport(null);
+    setError('');
+  };
+
+  const removeFile = () => {
+    if (filePreview) URL.revokeObjectURL(filePreview);
+    setSelectedFile(null);
+    setFilePreview(null);
+    setReport(null);
+    setError('');
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const handleFileChange = (e) => {
+    chooseFile(e.target.files?.[0]);
+    e.target.value = ''; // lets the same file be chosen again after Remove
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    setDragOver(false);
+    chooseFile(e.dataTransfer?.files?.[0]);
   };
 
   const handleApplyChip = async (chip) => {
@@ -139,9 +170,8 @@ export default function AnalyzerPage() {
       try {
         const response = await fetch(`/${chip.input}`);
         const blob = await response.blob();
-        const file = new File([blob], chip.image_filename, { type: 'image/png' });
-        setSelectedFile(file);
-        setFilePreview(URL.createObjectURL(file));
+        const file = new File([blob], chip.image_filename, { type: blob.type || 'image/png' });
+        chooseFile(file);
       } catch (e) {
         console.warn('Failed to load chip image:', e);
       }
@@ -151,13 +181,14 @@ export default function AnalyzerPage() {
   const handleClear = () => {
     setTextInput('');
     setUrlInput('');
-    setSelectedFile(null);
-    setFilePreview(null);
+    removeFile();
     setError('');
   };
 
   const handleAnalyze = async () => {
+    if (analyzing.current) return;
     voiceControl.current?.abort();
+    analyzing.current = true;
     setLoading(true);
     setError('');
     setReport(null);
@@ -173,6 +204,8 @@ export default function AnalyzerPage() {
         result = await analyzeUrl(urlInput, saveHistory, 'live_user', language);
       } else if (activeInputTab === 'image') {
         if (!selectedFile) throw new Error('Please upload an image screenshot or QR code.');
+        const fileProblem = imageProblem(selectedFile);
+        if (fileProblem) throw new Error(fileProblem);
         const formData = new FormData();
         formData.append('file', selectedFile);
         formData.append('save_history', saveHistory);
@@ -187,6 +220,7 @@ export default function AnalyzerPage() {
     } catch (err) {
       setError(err.message || 'Analysis failed. Please check inputs.');
     } finally {
+      analyzing.current = false;
       setLoading(false);
     }
   };
@@ -214,6 +248,7 @@ export default function AnalyzerPage() {
     report.verdict === 'SAFE' &&
     (wordCount < 4 || (report.risk_score > 0 && report.risk_score <= 25))
   );
+  const unreadable = Boolean(report?.image_analysis && report.image_analysis.status !== 'analyzed');
   const hasActionRequest = Boolean(
     inputTextForChecks &&
     /(?:call|click|visit|open|verify|update|contact|download|install|pay|send|dial|helpdesk|reversed?|dispute|cancel|ब्लॉक|कॉल|क्लिक|संपर्क|डाउनलोड|వెంటనే|కాల్|క్లిక్|సంప్రదించండి|రద్దు)/i.test(inputTextForChecks)
@@ -318,24 +353,39 @@ export default function AnalyzerPage() {
           )}
 
           {activeInputTab === 'image' && (
-            <div className="relative border-2 border-dashed border-border hover:border-gold-500 rounded-xl p-8 text-center bg-navy-deep">
+            <div
+              onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+              onDragLeave={() => setDragOver(false)}
+              onDrop={handleDrop}
+              className={`relative border-2 border-dashed rounded-xl p-6 sm:p-8 text-center bg-navy-deep transition-colors ${dragOver ? 'border-gold-500' : 'border-border hover:border-gold-500'}`}
+            >
               <input
+                ref={fileInputRef}
                 type="file"
                 aria-label="Screenshot to check"
-                accept="image/png, image/jpeg, image/jpg, image/webp"
+                accept="image/png,image/jpeg,image/webp"
                 onChange={handleFileChange}
-                className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
+                disabled={loading}
+                className={filePreview ? 'sr-only' : 'absolute inset-0 opacity-0 cursor-pointer w-full h-full'}
               />
               {filePreview ? (
-                <div className="space-y-2">
-                  <img src={filePreview} alt="Uploaded preview" className="max-h-48 mx-auto rounded-lg object-contain" />
-                  <p className="text-xs text-ink-muted break-all">{selectedFile?.name}</p>
+                <div className="space-y-3">
+                  <img src={filePreview} alt="Preview of the screenshot you chose" className="max-h-56 mx-auto rounded-lg object-contain" />
+                  <p className="text-xs text-ink-muted break-all">{selectedFile?.name} · {(selectedFile?.size / 1024).toFixed(0)} KB</p>
+                  <div className="flex flex-wrap justify-center gap-2">
+                    <button type="button" onClick={() => fileInputRef.current?.click()} disabled={loading} className="min-h-[44px] px-4 rounded-lg text-sm font-semibold border border-border bg-navy-surface text-ink hover:border-gold-500 flex items-center gap-2 disabled:opacity-60">
+                      <Upload className="w-4 h-4" /><span>Replace</span>
+                    </button>
+                    <button type="button" onClick={removeFile} disabled={loading} className="min-h-[44px] px-4 rounded-lg text-sm font-semibold border border-border bg-navy-surface text-ink hover:border-verdict-danger flex items-center gap-2 disabled:opacity-60">
+                      <Trash2 className="w-4 h-4" /><span>Remove</span>
+                    </button>
+                  </div>
                 </div>
               ) : (
-                <div className="space-y-2">
+                <div className="space-y-2 pointer-events-none">
                   <Upload className="w-7 h-7 text-ink-muted mx-auto" />
                   <p className="text-sm font-semibold text-ink">Choose a screenshot or QR code</p>
-                  <p className="text-xs text-ink-muted">PNG, JPG or WEBP</p>
+                  <p className="text-xs text-ink-muted">PNG, JPG or WEBP, up to {MAX_IMAGE_BYTES / 1048576} MB. You can also drop it here.</p>
                 </div>
               )}
             </div>
@@ -386,7 +436,9 @@ export default function AnalyzerPage() {
         </section>
       )}
 
-      {report ? (
+      {unreadable ? (
+        <UnreadableScreenshot report={report} onTryAgain={removeFile} />
+      ) : report ? (
         <section aria-live="polite" className="glass-card glass-card-active rounded-2xl p-5 sm:p-7 space-y-5">
           <div className={`stamp text-sm ${tone}`}>
             {report.verdict === 'HIGH RISK' ? 'Scam' : report.verdict === 'SUSPICIOUS' ? 'Caution' : (isUncertain ? 'Unsure' : 'Looks ok')}
@@ -452,10 +504,12 @@ export default function AnalyzerPage() {
 
       {!report && !loading && <SpotTheScam />}
 
+      {report && !unreadable && <ScreenshotFindings report={report} />}
+
       {/* ------------------------------------------------------------------ */}
 {/* 5. DETAILED FORENSIC AUDIT REPORT (WHEN REPORT AVAILABLE)           */}
       {/* ------------------------------------------------------------------ */}
-      {report && (
+      {report && !unreadable && (
         <div className="cyber-glass rounded-3xl p-6 sm:p-8 space-y-8 border border-border shadow-xl animate-fade-in">
           
           {/* Category and plain-language explanation (verdict and actions are in the card above) */}

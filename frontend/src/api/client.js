@@ -1,5 +1,33 @@
 const BASE_URL = '/api';
 
+// Turns any failed response (or a network failure) into a readable message.
+// FastAPI sends `detail` as a string for our own errors and as a list for validation errors.
+async function failureMessage(res, fallback) {
+  let detail;
+  try {
+    detail = (await res.json()).detail;
+  } catch {
+    detail = undefined;
+  }
+  if (typeof detail === 'string' && detail.trim()) return detail;
+  if (Array.isArray(detail) && detail.length) {
+    return detail.map((d) => (typeof d?.msg === 'string' ? d.msg : '')).filter(Boolean).join(' ') || fallback;
+  }
+  if (res.status === 429) return 'Too many requests. Please wait a moment and try again.';
+  if (res.status === 413) return 'That file is too large.';
+  if (res.status >= 500) return 'The server had a problem. Please try again in a moment.';
+  return fallback;
+}
+
+// fetch that reports "server unreachable" as a readable error instead of "Failed to fetch".
+async function request(url, options, unreachable) {
+  try {
+    return await fetch(url, options);
+  } catch {
+    throw new Error(unreachable);
+  }
+}
+
 export async function analyzeText(text, language = 'auto', saveHistory = true, dataSource = 'live_user') {
   const res = await fetch(`${BASE_URL}/analyze/text`, {
     method: 'POST',
@@ -27,14 +55,11 @@ export async function analyzeUrl(url, saveHistory = true, dataSource = 'live_use
 }
 
 export async function analyzeImage(formData) {
-  const res = await fetch(`${BASE_URL}/analyze/image`, {
+  const res = await request(`${BASE_URL}/analyze/image`, {
     method: 'POST',
     body: formData
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.detail || 'Image analysis failed');
-  }
+  }, 'Could not reach the server to check the screenshot. Check your connection and try again.');
+  if (!res.ok) throw new Error(await failureMessage(res, 'The screenshot could not be analysed.'));
   return res.json();
 }
 
@@ -133,7 +158,7 @@ export async function getAdminMe(token) {
 }
 
 export async function analyzeVpa(vpa, payeeName = '', amount = null, isCollect = false) {
-  const res = await fetch(`${BASE_URL}/analyze/vpa`, {
+  const res = await request(`${BASE_URL}/analyze/vpa`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -142,11 +167,8 @@ export async function analyzeVpa(vpa, payeeName = '', amount = null, isCollect =
       amount: amount ? parseFloat(amount) : null,
       is_collect: isCollect
     })
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.detail || 'VPA analysis failed');
-  }
+  }, 'Could not reach the server to check this UPI ID. Check your connection and try again.');
+  if (!res.ok) throw new Error(await failureMessage(res, 'The UPI ID could not be checked.'));
   return res.json();
 }
 

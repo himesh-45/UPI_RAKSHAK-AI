@@ -73,7 +73,7 @@ def test_vpa_verifier_valid_consumer_handles():
     for h in handles:
         res = vpa_verifier.analyze(h)
         assert res.is_valid_format is True
-        assert res.verdict in ["SAFE", "SUSPICIOUS"]
+        assert res.verdict in ["NO INDICATORS", "SUSPICIOUS"]
 
 def test_vpa_verifier_impersonation_detection():
     impersonators = [
@@ -93,7 +93,8 @@ def test_vpa_verifier_high_amount_alert():
 def test_vpa_verifier_empty_and_null_strings():
     res = vpa_verifier.analyze("   ")
     assert res.is_valid_format is False
-    assert res.verdict == "HIGH RISK"
+    assert res.verdict == "INVALID FORMAT"      # a format problem is not a fraud verdict
+    assert res.threat_analysis_performed is False
 
 # 3. Normalizer Properties & Edge Cases
 def test_normalizer_handles_emojis_and_special_chars():
@@ -218,7 +219,7 @@ def test_language_detection_roman_telugu_detection():
 def test_vpa_verifier_format_special_characters():
     res = vpa_verifier.analyze("invalid$$handle@@bank")
     assert res.is_valid_format is False
-    assert res.verdict == "HIGH RISK"
+    assert res.verdict == "INVALID FORMAT"
 
 def test_waterfall_step_subtotal_consistency():
     text = "URGENT: SBI account blocked! Send OTP to 9876543210 immediately."

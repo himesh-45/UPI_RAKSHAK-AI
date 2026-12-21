@@ -37,10 +37,68 @@ SUSPICIOUS_HANDLE_PREFIXES = [
     "kbc", "electricity", "bescom", "uppcl", "tsspdcl", "customs", "delivery"
 ]
 
+# A UPI ID is "username@handle". The username may hold letters, digits, dot, hyphen
+# and underscore (phone numbers are common). Handles are letters and digits.
+# Providers are not restricted to the list above, which is only used to name them.
+VPA_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,50}@[A-Za-z][A-Za-z0-9]{1,29}$")
+MAX_VPA_LENGTH = 100
+
+
+def check_format(vpa: str) -> Optional[str]:
+    """Returns why the text is not a valid UPI ID, or None when the format is fine.
+    This says nothing about whether the ID is safe."""
+    text = (vpa or "").strip()
+    if not text:
+        return "Enter a UPI ID such as name@bank."
+    if len(text) > MAX_VPA_LENGTH:
+        return f"A UPI ID is at most {MAX_VPA_LENGTH} characters. This one is {len(text)}."
+    if any(ch.isspace() for ch in text):
+        return "A UPI ID cannot contain spaces."
+    if text.count("@") != 1:
+        return "A UPI ID has exactly one @, in the form name@bank."
+    username, handle = text.split("@")
+    if not username:
+        return "The part before @ is missing."
+    if not handle:
+        return "The part after @ (the bank or app handle) is missing."
+    if not VPA_PATTERN.match(text):
+        if len(username) > 50:
+            return "The part before @ is longer than 50 characters."
+        if not re.fullmatch(r"[A-Za-z0-9._-]+", username):
+            return "Before @ only letters, numbers, dot (.), hyphen (-) and underscore (_) are allowed."
+        return "After @ only letters and numbers are allowed, starting with a letter (for example okhdfcbank)."
+    return None
+
+
+def _near_known_handle(handle: str) -> Optional[str]:
+    """A handle one typo away from a well-known one, e.g. 'okhdfcbnk'."""
+    if handle in PSP_HANDLES or len(handle) < 4:
+        return None
+    for known in PSP_HANDLES:
+        if len(known) < 4 or abs(len(known) - len(handle)) > 1:
+            continue
+        if _edit_distance_is_one(handle, known):
+            return known
+    return None
+
+
+def _edit_distance_is_one(a: str, b: str) -> bool:
+    if a == b:
+        return False
+    if len(a) == len(b):
+        return sum(x != y for x, y in zip(a, b)) == 1
+    short, long_ = (a, b) if len(a) < len(b) else (b, a)
+    for i in range(len(long_)):
+        if long_[:i] + long_[i + 1:] == short:
+            return True
+    return False
+
+
 class VpaVerifier:
     """
-    Validates UPI VPAs, detects institutional impersonation in consumer handles,
-    and analyzes collect request risk.
+    Step 1 checks the format of a UPI ID. Step 2, only for well-formed IDs, looks for
+    fraud indicators (impersonation, collect-request traps, name mismatch, large amounts).
+    A well-formed ID is never reported as "safe": no indicators found is not a guarantee.
     """
 
     def analyze(
@@ -50,30 +108,31 @@ class VpaVerifier:
         amount: Optional[float] = None,
         is_collect: bool = False
     ) -> VpaAnalysisResponse:
-        vpa_clean = vpa.strip().lower()
-        parts = vpa_clean.split("@")
+        original = (vpa or "")
+        vpa_clean = original.strip()
 
-        reasons = []
-        risk_score = 0
-
-        # 1. Format check
-        is_valid_format = bool(re.match(r'^[a-zA-Z0-9.\-_]{2,}@[a-zA-Z0-9.\-_]{2,}$', vpa_clean))
-        if not is_valid_format:
+        # 1. Format check (not a threat verdict)
+        problem = check_format(vpa_clean)
+        if problem:
+            shown = vpa_clean if len(vpa_clean) <= 60 else vpa_clean[:57] + "..."
             return VpaAnalysisResponse(
-                vpa=vpa,
+                vpa=shown,
                 handle="",
-                provider="Invalid",
+                provider="Unknown",
                 is_valid_format=False,
                 is_collect_request=is_collect,
-                risk_score=90,
-                verdict="HIGH RISK",
-                reasons=["Malformed UPI ID: Does not conform to standard username@handle format."],
-                warning_notice="This UPI ID is malformed and cannot be safely verified."
+                risk_score=0,
+                verdict="INVALID FORMAT",
+                reasons=[problem],
+                warning_notice="This is not a valid UPI ID, so no fraud check was run. Fix the ID and try again.",
+                outcome="invalid_format",
+                threat_analysis_performed=False,
             )
 
-        username = parts[0]
-        handle = parts[1]
-        provider = PSP_HANDLES.get(handle, f"Third-Party Bank Handle (@{handle})")
+        username, handle = vpa_clean.lower().split("@")
+        provider = PSP_HANDLES.get(handle, f"Handle @{handle} (not in our list of known apps and banks)")
+        reasons: List[str] = []
+        risk_score = 0
 
         # 2. Collect Request Trap Check
         if is_collect:
@@ -82,50 +141,66 @@ class VpaVerifier:
             reasons.append("Crucial Security Rule: In UPI architecture, receiving money NEVER requires you to accept a collect request or enter a PIN.")
 
         # 3. Institutional Impersonation Check in Username
-        # e.g., 'sbi-refund@paytm' or 'electricity-officer@ybl'
         matched_impersonations = [kw for kw in SUSPICIOUS_HANDLE_PREFIXES if kw in username]
         is_retail_psp = handle in ["paytm", "ybl", "ibl", "axl", "okhdfcbank", "okaxis", "okicici", "oksbi"]
-        
+
         if matched_impersonations and is_retail_psp:
             risk_score += 50
             reasons.append(
                 f"Institutional Brand Impersonation: UPI ID username contains '{matched_impersonations[0]}', "
                 f"but is hosted on a retail consumer handle (@{handle}). Legitimate institutions use verified corporate merchant IDs."
             )
+        elif matched_impersonations:
+            risk_score += 15
+            reasons.append(
+                f"The name contains '{matched_impersonations[0]}'. Confirm the payee through the bank's or company's own app or website."
+            )
 
-        # 4. Payee Name & VPA Mismatch
+        # 4. Look-alike of a well-known handle
+        lookalike = _near_known_handle(handle)
+        if lookalike:
+            risk_score += 35
+            reasons.append(f"Look-alike handle: @{handle} is one character away from the well-known @{lookalike}. Check it was not mistyped or copied from a fake page.")
+
+        # 5. Payee Name & VPA Mismatch
         if payee_name:
             clean_name = payee_name.lower().strip()
-            # If name claims to be "SBI Customer Care" but VPA username is a personal phone number or random string
             if any(kw in clean_name for kw in ["sbi", "hdfc", "bank", "electricity", "support", "refund"]) and is_retail_psp:
                 risk_score += 40
                 reasons.append(
                     f"Payee Identity Mismatch: Display name '{payee_name}' claims to be an official service, "
-                    f"but payment routes to personal handle '{vpa}'."
+                    f"but payment routes to personal handle '{vpa_clean}'."
                 )
 
-        # 5. High-Value Alert
+        # 6. High-Value Alert
         if amount and amount >= 25000.0:
             risk_score += 15
             reasons.append(f"High-Value Transaction: Amount of Rs. {amount:,.2f} exceeds standard peer-to-peer threshold.")
 
-        # Determine Verdict
         capped_score = max(0, min(100, risk_score))
         if capped_score <= 34:
-            verdict = "SAFE"
-            warning_notice = "UPI ID format is valid and routes to a standard PSP provider. Verify payee name before approving."
+            verdict = "NO INDICATORS"
+            outcome = "no_indicators"
+            warning_notice = (
+                "The format is valid and we found no suspicious indicators in the details you entered. "
+                "That does not confirm the account is genuine. Check the payee name your UPI app shows before paying."
+            )
         elif capped_score <= 69:
             verdict = "SUSPICIOUS"
+            outcome = "indicators_found"
             warning_notice = "Caution: Anomalies detected in payment request. Confirm payee identity independently."
         else:
             verdict = "HIGH RISK"
+            outcome = "indicators_found"
             warning_notice = "CRITICAL WARNING: High probability of digital payment fraud. Do NOT enter your UPI PIN."
 
+        if provider.startswith("Handle @") and verdict == "NO INDICATORS":
+            reasons.append("The handle is not in our list of well-known apps and banks. The list is not complete, so this alone is not a warning.")
         if not reasons:
-            reasons.append(f"Valid UPI handle registered with {provider}.")
+            reasons.append(f"No impersonation, collect-request, name-mismatch or amount indicators found. Handle belongs to {provider}.")
 
         return VpaAnalysisResponse(
-            vpa=vpa,
+            vpa=vpa_clean,
             handle=handle,
             provider=provider,
             is_valid_format=True,
@@ -133,7 +208,9 @@ class VpaVerifier:
             risk_score=capped_score,
             verdict=verdict,
             reasons=reasons,
-            warning_notice=warning_notice
+            warning_notice=warning_notice,
+            outcome=outcome,
+            threat_analysis_performed=True,
         )
 
 vpa_verifier = VpaVerifier()
