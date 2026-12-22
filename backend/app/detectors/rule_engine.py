@@ -121,6 +121,19 @@ FAMILY_EMERGENCY_WARNING = re.compile(
     r'(?i)\b(?:scam\w*|fraud\w*|beware|advisory|awareness|never pay|do not pay|don\'t pay|be careful|stay alert|warns?|warning|cyber ?crime|1930)\b'
 )
 
+# 14. Telecom authority impersonation: "DoT / TRAI: your number will be disconnected, contact the officer"
+TELECOM_AUTHORITY_PATTERNS = [
+    re.compile(
+        r'(?i)(?:department of telecommunications|telecom(?:munication)? department|\bd\.?o\.?t\b|\btrai\b|telecom regulatory|sanchar saathi|दूरसंचार विभाग|టెలికాం డిపార్ట్‌మెంట్)'
+        r'.{0,200}(?:disconnect\w*|block\w*|suspend\w*|deactivat\w*|illegal|misuse\w*|fraudulent|cancel\w*|बंद|ब्लॉक|అక్రమ|నిలిపివేయ\w*)'
+        r'.{0,250}(?:whatsapp|video call|call (?:the )?officer|contact (?:the )?officer|speak (?:to|with)|officer|press \d|immediately|within \d+ (?:hours?|minutes?)|do not tell|don.t tell)'
+    ),
+    re.compile(
+        r'(?i)(?:your (?:mobile )?(?:number|sim)).{0,60}(?:linked to|used in|involved in).{0,40}(?:illegal|criminal|fraud|money laundering|harass\w*|obscene)'
+        r'.{0,250}(?:disconnect\w*|block\w*|arrest\w*|officer|police|whatsapp|video call)'
+    ),
+]
+
 class RuleSafetyEngine:
     def check_negation(self, text: str, match_span: Tuple[int, int]) -> bool:
         """
@@ -360,6 +373,21 @@ class RuleSafetyEngine:
                     })
                     break
 
+        # 14. Telecom authority impersonation
+        has_telecom_authority = False
+        if not is_genuine_alert and not FAMILY_EMERGENCY_WARNING.search(text):
+            for p in TELECOM_AUTHORITY_PATTERNS:
+                m = p.search(text)
+                if m and not self.check_negation(text, m.span()):
+                    has_telecom_authority = True
+                    matched_rules.append({
+                        "signal": "Telecom Authority Impersonation: Claims to be the telecom department or regulator, says your number is misused or will be cut, and pushes you to contact an 'officer' or act at once. Authorities do not do this over WhatsApp or video call.",
+                        "source_module": "RULE_SAFETY_LAYER",
+                        "weight": 45.0,
+                        "severity": "CRITICAL"
+                    })
+                    break
+
         # Hard Override evaluation
         hard_override_high_risk = False
         override_reason = None
@@ -386,6 +414,9 @@ class RuleSafetyEngine:
         elif has_digital_arrest:
             hard_override_high_risk = True
             override_reason = "Hard Override Triggered: Digital arrest extortion threat."
+        elif has_telecom_authority:
+            hard_override_high_risk = True
+            override_reason = "Hard Override Triggered: Impersonation of the telecom department threatening to cut your number."
         elif has_family_emergency:
             hard_override_high_risk = True
             override_reason = "Hard Override Triggered: A relative is said to be arrested or hurt and payment is demanded at once."
