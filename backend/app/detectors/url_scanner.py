@@ -120,6 +120,11 @@ SHORTENER_DOMAINS = {
     "ow.ly", "tiny.cc", "rebrand.ly", "shorturl.at", "bl.ink"
 }
 
+REDIRECT_SUBDOMAIN_LABELS = {
+    "tiny", "tinyurl", "short", "shorturl", "shorturls", "url", "link", "lnk",
+    "redirect", "bit", "rb", "goto", "jump", "click",
+}
+
 FREE_HOSTING_PLATFORMS = {
     "pages.dev", "vercel.app", "blogspot.com", "weebly.com", "firebaseapp.com",
     "000webhostapp.com", "glitch.me", "netlify.app", "surge.sh", "github.io",
@@ -194,6 +199,23 @@ class StaticURLScanner:
             registered_domain in ALL_OFFICIAL_DOMAINS or
             any(host_no_port == off or host_no_port.endswith("." + off) for off in ALL_OFFICIAL_DOMAINS)
         )
+        # A brand's domain is not a free pass for every name under it: a link shortener or
+        # redirect-style subdomain ("tiny.jio.com") is exactly what a scammer would invent.
+        # Hosts listed exactly in the registry keep their trust.
+        if (
+            is_official
+            and host_no_port not in ALL_OFFICIAL_DOMAINS
+            and subdomain
+            and any(label in REDIRECT_SUBDOMAIN_LABELS for label in subdomain.split("."))
+        ):
+            is_official = False
+            score += 30.0
+            signals.append({
+                "signal": f"Look-alike Subdomain: '{host_no_port}' uses a link-shortener style name under '{registered_domain}'. A brand's real pages are not normally behind a 'tiny' or redirect name.",
+                "source_module": "URL_SCANNER",
+                "weight": 30.0,
+                "severity": "HIGH"
+            })
         if IP_HOST_REGEX.match(host_no_port):
             score += 45.0
             signals.append({

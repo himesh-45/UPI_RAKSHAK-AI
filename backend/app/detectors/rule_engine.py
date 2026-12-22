@@ -108,6 +108,19 @@ FAKE_SUPPORT_PATTERNS = [
     re.compile(r'(?i)(?:customer care|helpline|support|helpdesk|సహాయ కేంద్రం|కస్టమర్ కేర్|कस्टमर केयर|हेल्पलाइन|complaint cell).*?(?:officer|executive|manager|specialist|call|कॉल|సంప్రదించండి|అధికారి|dial).*?(?:\+91[-\s]?)?[6-9]\d{9}')
 ]
 
+# 13. "Your relative is in trouble, pay now" (arrest, custody, accident, kidnap)
+_RELATIVE = r'(?:son|daugh\w*|husband|wife|brother|sister|father|mother|child|kid|nephew|niece|relative|family member|बेटा|बेटी|पति|पत्नी|भाई|बहन|పిల్లలు|కొడుకు|కూతురు|అన్న|తమ్ముడు|భర్త|భార్య)'
+_TROUBLE = r'(?:arrest\w*|custody|detained|jail|lock\w* up|kidnap\w*|abduct\w*|accident|hospital|गिरफ्तार|हिरासत|दुर्घटना|अस्पताल|అరెస్ట్|అరెస్టు|ప్రమాదం|ఆసుపత్రి)'
+_PAY = r'(?:pay|fine|bail|penalty|send|transfer|settle|deposit|link|https?://|www\.|upi|paytm|gpay|phonepe|rs\.?\s?\d|₹|जुर्माना|भेज\w*|జరిమానా|చెల్లించ\w*|పంపండి)'
+FAMILY_EMERGENCY_PATTERNS = [
+    re.compile(rf'(?i)(?<![A-Za-z]){_RELATIVE}(?![A-Za-z]).{{0,80}}{_TROUBLE}.{{0,160}}{_PAY}'),
+    re.compile(rf'(?i){_TROUBLE}.{{0,100}}(?<![A-Za-z]){_RELATIVE}(?![A-Za-z]).{{0,120}}{_PAY}'),
+]
+# Awareness or warning text that mentions the scam in order to warn about it
+FAMILY_EMERGENCY_WARNING = re.compile(
+    r'(?i)\b(?:scam\w*|fraud\w*|beware|advisory|awareness|never pay|do not pay|don\'t pay|be careful|stay alert|warns?|warning|cyber ?crime|1930)\b'
+)
+
 class RuleSafetyEngine:
     def check_negation(self, text: str, match_span: Tuple[int, int]) -> bool:
         """
@@ -332,6 +345,21 @@ class RuleSafetyEngine:
                 })
                 break
 
+        # 13. Relative-in-trouble pressure scam
+        has_family_emergency = False
+        if not is_genuine_alert and not FAMILY_EMERGENCY_WARNING.search(text):
+            for p in FAMILY_EMERGENCY_PATTERNS:
+                m = p.search(text)
+                if m and not self.check_negation(text, m.span()):
+                    has_family_emergency = True
+                    matched_rules.append({
+                        "signal": "Family Emergency Pressure Scam: Claims a relative is arrested, in custody or hurt and demands an immediate payment or link. Real police do not collect fines through links or UPI.",
+                        "source_module": "RULE_SAFETY_LAYER",
+                        "weight": 45.0,
+                        "severity": "CRITICAL"
+                    })
+                    break
+
         # Hard Override evaluation
         hard_override_high_risk = False
         override_reason = None
@@ -358,6 +386,9 @@ class RuleSafetyEngine:
         elif has_digital_arrest:
             hard_override_high_risk = True
             override_reason = "Hard Override Triggered: Digital arrest extortion threat."
+        elif has_family_emergency:
+            hard_override_high_risk = True
+            override_reason = "Hard Override Triggered: A relative is said to be arrested or hurt and payment is demanded at once."
         elif has_loan_extortion:
             hard_override_high_risk = True
             override_reason = "Hard Override Triggered: Predatory loan extortion threat."
