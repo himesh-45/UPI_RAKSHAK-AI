@@ -14,6 +14,11 @@ services:
         generateValue: true
       - key: ADMIN_EMAIL
         value: admin@upirakshak.ai
+      # Required for a stable admin login. Render asks for this value when the blueprint is
+      # applied. Without it a new random password is made on every restart (the free plan
+      # wipes the disk) and appears only in the service logs.
+      - key: ADMIN_PASSWORD
+        sync: false
       - key: TELEGRAM_BOT_TOKEN
         sync: false
       - key: TELEGRAM_BOT_USERNAME

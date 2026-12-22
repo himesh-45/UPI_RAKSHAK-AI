@@ -116,6 +116,13 @@ PLAYBOOKS: Dict[str, dict] = {
             (r"(approve|accept|decline|reject).{0,20}(request|collect)", 3),
             (r"(कलेक्ट|कलेक्ट रिक्वेस्ट|पेमेंट रिक्वेस्ट|पैसे मांगने)", 4),
             (r"(కలెక్ట్|పేమెంట్ రిక్వెస్ట్|డబ్బు రిక్వెస్ట్)", 4),
+            # Someone is asking for the PIN, often with a cashback / refund / prize lure
+            (r"(पिन|पीन|pin).{0,20}(मांग|मांगा|मांगी|पूछ|माँग)", 4),
+            (r"(मांग|माँग|पूछ).{0,20}(पिन|पीन|pin)", 4),
+            (r"(पిన్|పిన్|pin).{0,20}(అడుగు|అడిగ)", 4),
+            (r"(అడుగు|అడిగ).{0,20}(పిన్|pin)", 4),
+            (r"(कैशबैक|रिफंड|इनाम|క్యాష్‌బ్యాక్|క్యాష్ బ్యాక్|రీఫండ్).{0,40}(पिन|पीन|పిన్|pin)", 3),
+            (r"(pin).{0,20}(maang|maanga|puch|adugu|adigaru)", 4),
         ],
         "related": ["block_requests", "qr_receive"],
         "en": {

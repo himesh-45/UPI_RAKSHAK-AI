@@ -362,6 +362,10 @@ class AnswerGenerator:
             "Call 1930 helpline immediately",
             "Submit evidence on cybercrime.gov.in"
         ]
+        if language == "hi":
+            steps = ["तुरंत 1930 पर कॉल करें", "cybercrime.gov.in पर शिकायत दर्ज करें", "ट्रांज़ैक्शन ID और स्क्रीनशॉट तैयार रखें"]
+        elif language == "te":
+            steps = ["వెంటనే 1930 కు కాల్ చేయండి", "cybercrime.gov.in లో ఫిర్యాదు చేయండి", "ట్రాన్సాక్షన్ ID, స్క్రీన్‌షాట్‌లు సిద్ధంగా ఉంచండి"]
         return text, steps
 
     def _call_external_api(

@@ -52,7 +52,7 @@ Deploying UPI Rakshak AI on Render (render.com) provides an instant, public HTTP
 2. Log in to [dashboard.render.com](https://dashboard.render.com).
 3. Click **New +** &rarr; **Blueprint**.
 4. Select your `upi-rakshak-ai` repository. Render automatically reads `render.yaml`.
-5. Enter any optional secrets (e.g. `TELEGRAM_BOT_TOKEN`), then click **Apply**.
+5. Enter `ADMIN_PASSWORD` (a long password you choose; this is the admin console login) and any optional secrets (e.g. `TELEGRAM_BOT_TOKEN`), then click **Apply**. Without `ADMIN_PASSWORD` the free plan makes a new random admin password on every restart, shown only in the service logs. To add it later: service **Environment** tab, add `ADMIN_PASSWORD`, then redeploy.
 6. Render builds the React frontend and Python backend, then deploys to `https://upi-rakshak-ai.onrender.com`.
 
 ### Method B: Manual Web Service Setup

@@ -396,6 +396,36 @@ KB_TOPIC_TRANSLATIONS = {
 }
 
 
+GENERAL_SAFE_STEPS = {
+    "hi": {
+        "title": "सुरक्षित रहने के ज़रूरी कदम",
+        "summary": "इस सवाल का पूरा जवाब अभी हिंदी में उपलब्ध नहीं है। नीचे वे कदम हैं जो लगभग हर UPI धोखाधड़ी में काम आते हैं।",
+        "steps_heading": "ज़रूरी कदम",
+        "steps": [
+            "UPI PIN, OTP, CVV या पासवर्ड किसी को न बताएं, चाहे वह खुद को बैंक, पुलिस या कस्टमर केयर का बताए। पैसे पाने के लिए PIN की ज़रूरत कभी नहीं होती।",
+            "कॉल काट दें और अपने बैंक या ऐप के आधिकारिक नंबर पर खुद कॉल करें।",
+            "पैसे कट गए हों तो तुरंत 1930 पर कॉल करें और अपने बैंक को बताएं।",
+            "cybercrime.gov.in पर शिकायत दर्ज करें और ट्रांज़ैक्शन ID, स्क्रीनशॉट व कॉल करने वाले का नंबर साथ रखें।",
+            "संदिग्ध मैसेज, लिंक या UPI ID को भेजने से पहले इस ऐप में चेक करें।",
+        ],
+        "verify_label": "आधिकारिक पोर्टल पर पुष्टि करें",
+    },
+    "te": {
+        "title": "సురక్షితంగా ఉండటానికి ముఖ్యమైన చర్యలు",
+        "summary": "ఈ ప్రశ్నకు పూర్తి సమాధానం ఇంకా తెలుగులో అందుబాటులో లేదు. దాదాపు ప్రతి UPI మోసంలో ఉపయోగపడే చర్యలు ఇవి.",
+        "steps_heading": "తీసుకోవాల్సిన చర్యలు",
+        "steps": [
+            "UPI PIN, OTP, CVV లేదా పాస్‌వర్డ్ ఎవరికీ చెప్పకండి, బ్యాంక్, పోలీసు లేదా కస్టమర్ కేర్ అని చెప్పినా సరే. డబ్బు అందుకోవడానికి PIN అవసరం ఉండదు.",
+            "కాల్ కట్ చేసి, మీ బ్యాంక్ లేదా యాప్ అధికారిక నంబర్‌కు మీరే కాల్ చేయండి.",
+            "డబ్బు పోయి ఉంటే వెంటనే 1930 కు కాల్ చేసి, మీ బ్యాంక్‌కు తెలియజేయండి.",
+            "cybercrime.gov.in లో ఫిర్యాదు చేయండి; ట్రాన్సాక్షన్ ID, స్క్రీన్‌షాట్‌లు, కాల్ చేసినవారి నంబర్ సిద్ధంగా ఉంచుకోండి.",
+            "అనుమానాస్పద మెసేజ్, లింక్ లేదా UPI ID ని ముందుగా ఈ యాప్‌లో తనిఖీ చేయండి.",
+        ],
+        "verify_label": "అధికారిక పోర్టల్‌లో ధృవీకరించండి",
+    },
+}
+
+
 def format_how_to_response(chunk: Dict[str, Any], lang: str = "en") -> str:
     """
     Formats a clean, markdown-friendly help answer from the knowledge base.
@@ -412,6 +442,19 @@ def format_how_to_response(chunk: Dict[str, Any], lang: str = "en") -> str:
         steps = entry["steps"]
         official_url = entry["official_url"]
         source = entry["source"]
+    elif target_lang in GENERAL_SAFE_STEPS:
+        # No reviewed Hindi/Telugu text for this article: never show its English body to a
+        # Hindi/Telugu reader. Give the universal safe steps in their language instead.
+        general = GENERAL_SAFE_STEPS[target_lang]
+        steps_text = "\n".join(f"{i+1}. {s}" for i, s in enumerate(general["steps"]))
+        return f"""**{general["title"]}**
+
+{general["summary"]}
+
+**{general["steps_heading"]}:**
+{steps_text}
+
+🔗 **{general["verify_label"]}:** [cybercrime.gov.in](https://cybercrime.gov.in)"""
     else:
         # Fallback to general chunk attributes
         title = chunk.get("title", "Safety Guidance")

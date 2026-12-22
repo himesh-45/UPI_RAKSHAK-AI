@@ -22,7 +22,15 @@ export default function LoginModal({ isOpen, onClose, onLoginSuccess }) {
       onLoginSuccess(data.access_token);
       onClose();
     } catch (err) {
-      setError(err.message || 'Login failed. Please check credentials.');
+      const msg = err && err.message ? err.message : '';
+      if (err instanceof TypeError || /failed to fetch|networkerror|load failed/i.test(msg)) {
+        // The request never reached the server (free hosting sleeps when idle).
+        setError('Cannot reach the server. If it was idle it may still be waking up: wait about 30 seconds and try again.');
+      } else if (/incorrect email or password|invalid email or password/i.test(msg)) {
+        setError('Incorrect email or password. On a hosted site the password is the ADMIN_PASSWORD setting; without that setting it changes on every restart.');
+      } else {
+        setError(msg || 'Login failed. Please check credentials.');
+      }
     } finally {
       setLoading(false);
     }
@@ -87,7 +95,7 @@ export default function LoginModal({ isOpen, onClose, onLoginSuccess }) {
 
           <div className="p-2.5 rounded-xl bg-navy border border-border text-[11px] text-ink-muted">
             <p className="font-medium text-ink-muted">
-              Admin password is in backend/data/.admin_secret (generated on first run)
+              Running locally: the password is in backend/data/.admin_secret. Hosted: it is the ADMIN_PASSWORD setting.
             </p>
           </div>
 
